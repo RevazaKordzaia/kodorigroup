@@ -5,6 +5,7 @@ const fs = require("fs");
 const path = require("path");
 const { Pool } = require("pg");
 const cheerio = require("cheerio");
+const { analyze } = require("./classify");
 
 const PORT = process.env.PORT || 3000;
 const DATABASE_URL = process.env.DATABASE_URL;
@@ -75,6 +76,7 @@ async function migrate() {
   ALTER TABLE tasks ADD COLUMN IF NOT EXISTS user_id int REFERENCES users(id) ON DELETE SET NULL;
   ALTER TABLE tasks ADD COLUMN IF NOT EXISTS plan boolean NOT NULL DEFAULT false;
   ALTER TABLE opportunities ADD COLUMN IF NOT EXISTS details jsonb;
+  ALTER TABLE opportunities ADD COLUMN IF NOT EXISTS parts jsonb;
   CREATE TABLE IF NOT EXISTS invites (id serial PRIMARY KEY, token_hash text UNIQUE NOT NULL, email text NOT NULL, role text NOT NULL, expires_at timestamptz NOT NULL, created_at timestamptz DEFAULT now());
   CREATE TABLE IF NOT EXISTS meta (key text PRIMARY KEY, value text);
   `);
@@ -83,18 +85,6 @@ async function migrate() {
 /* ---------- scoring: ease of entry for a newcomer with no product ---------- */
 const HAND = { BRTR20261203011: 72, BRFI20261125023: 66, BRSE20261209011: 65, BRSK20261215006: 62, BRES20261210025: 60, BRFI20260911032: 58, BRNL20261029050: 55, BRHU20260917010: 52, BRSI20261208024: 48, BRIT20261028004: 45, BRPL20260806019: 42, BRRS20261028006: 40 };
 function typeOf(ref) { return /^BR/.test(ref) ? "B" : /^RDR/.test(ref) ? "R" : /^TR/.test(ref) ? "T" : "B"; }
-function scoreOf(ref, title, posted) {
-  if (HAND[ref]) return { score: HAND[ref], hand: true };
-  const t = typeOf(ref);
-  if (t !== "B") return { score: 7, hand: false };
-  let s = 40;
-  const x = (title || "").toLowerCase();
-  if (/(distribut|import|agent|reseller|wholesal|broker|commission|trading|retail|supplier|suppliers)/.test(x)) s += 12;
-  if (/(manufactur|produc|contract manufactur|subcontract)/.test(x)) s -= 8;
-  if (/(robot|machine|equipment|laser|battery|semiconductor|medical|pharma|certif|organic|patent)/.test(x)) s -= 10;
-  if (posted) { const d = (Date.now() - new Date(posted).getTime()) / 864e5; s += d < 30 ? 10 : d < 120 ? 4 : d > 365 ? -25 : d > 240 ? -12 : 0; }
-  return { score: Math.max(0, Math.min(64, Math.round(s))), hand: false };
-}
 const COUNTRY = { AT: "Austria", BE: "Belgium", BG: "Bulgaria", CH: "Switzerland", CL: "Chile", CY: "Cyprus", CZ: "Czechia", DE: "Germany", DK: "Denmark", EE: "Estonia", ES: "Spain", FI: "Finland", FR: "France", GB: "United Kingdom", GR: "Greece", HR: "Croatia", HU: "Hungary", IE: "Ireland", IL: "Israel", IN: "India", IT: "Italy", LT: "Lithuania", LU: "Luxembourg", LV: "Latvia", MD: "Moldova", ME: "Montenegro", MT: "Malta", NL: "Netherlands", NO: "Norway", PL: "Poland", PT: "Portugal", RO: "Romania", RS: "Serbia", SE: "Sweden", SI: "Slovenia", SK: "Slovakia", TR: "Türkiye", UA: "Ukraine", VN: "Vietnam", GE: "Georgia", AM: "Armenia", AZ: "Azerbaijan", US: "United States" };
 const REF_RE = /\b((?:BR|TR|RDR)([A-Z]{2})(\d{8})\d{2,3})\b/;
 
@@ -110,13 +100,13 @@ function dealOf(title) {
 }
 
 async function upsertOpp(sourceId, o, section = "needs") {
-  const sc = scoreOf(o.ref, o.title, o.posted);
+  const c = analyze(o), hand = HAND[o.ref];
   const r = await q(
-    `INSERT INTO opportunities (source_id, ref, title, country, type, posted, url, score, score_hand, section, deal_type)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+    `INSERT INTO opportunities (source_id, ref, title, country, type, posted, url, score, score_hand, section, deal_type, parts)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
      ON CONFLICT (source_id, ref) DO UPDATE SET title=EXCLUDED.title, url=EXCLUDED.url, updated_at=now()
      RETURNING (xmax = 0) AS inserted`,
-    [sourceId, o.ref, o.title, o.country, o.type, o.posted || null, o.url, sc.score, sc.hand, section, dealOf(o.title)]);
+    [sourceId, o.ref, o.title, o.country, o.type, o.posted || null, o.url, hand || c.score, !!hand, section === "needs" ? c.section : section, c.deal, JSON.stringify(c.parts)]);
   return r.rows[0].inserted;
 }
 
@@ -182,13 +172,6 @@ async function runGeneric(src) {
 /* ideas.dk.ge: the sitemap lists every article; each new one is read from its own page */
 const GEO_COUNTRIES = [["პოლონ","Poland"],["ავსტრიულ","Austria"],["ავსტრიის","Austria"],["ავსტრალი","Australia"],["გერმან","Germany"],["იტალი","Italy"],["ფრანგ","France"],["საფრანგეთ","France"],["ესპან","Spain"],["ბრიტან","United Kingdom"],["ამერიკ","United States"],["აშშ","United States"],["კანად","Canada"],["თურქ","Türkiye"],["ჩინ","China"],["იაპონ","Japan"],["კორე","Korea"],["ინდო","India"],["შვედ","Sweden"],["დანი","Denmark"],["ნორვეგ","Norway"],["ფინ","Finland"],["ჰოლანდ","Netherlands"],["ნიდერლანდ","Netherlands"],["ბელგი","Belgium"],["შვეიცარ","Switzerland"],["ჩეხ","Czechia"],["სლოვაკ","Slovakia"],["სლოვენ","Slovenia"],["ლიტვ","Lithuania"],["ლატვი","Latvia"],["ესტონ","Estonia"],["რუმინ","Romania"],["ბულგარ","Bulgaria"],["ბერძნ","Greece"],["პორტუგალ","Portugal"],["ისრაელ","Israel"],["უნგრ","Hungary"],["ხორვატ","Croatia"],["სერბ","Serbia"],["უკრაინ","Ukraine"],["სომხ","Armenia"],["აზერბაიჯან","Azerbaijan"],["ემირატ","UAE"],["დუბაი","UAE"],["საუდ","Saudi Arabia"],["ყაზახ","Kazakhstan"],["უზბეკ","Uzbekistan"],["ირლანდი","Ireland"],["ბრაზილ","Brazil"],["მექსიკ","Mexico"],["ტაილანდ","Thailand"],["ვიეტნამ","Vietnam"],["სინგაპურ","Singapore"]];
 const geoCountry = (title) => { const hit = GEO_COUNTRIES.find(([k]) => new RegExp("(^|[\\s„“\"(-])" + k).test(title)); return hit ? hit[1] : ""; };
-const geoSection = (title) => /ფრანჩაიზ|ინვესტ|გთავაზობ|დისტრიბუტორ(ებს|ს)\s+ეძებ|franchise/i.test(title) ? "offers" : "needs";
-function ideasScore(title, posted) {
-  if (/დახურულია|შეჩერებულია/.test(title)) return 15;
-  let s = geoSection(title) === "needs" ? 56 : 50;
-  if (posted && Date.now() - new Date(posted).getTime() < 14 * 864e5) s += 6;
-  return s;
-}
 function parseIdea(html) {
   const $ = cheerio.load(html);
   let art = null;
@@ -212,9 +195,10 @@ async function runIdeas(src) {
     try {
       const a = parseIdea(await getHtml(url));
       if (!a.title) { failed++; continue; }
-      const r = await q(`INSERT INTO opportunities (source_id, ref, title, country, type, posted, url, score, section, sector, deal_type, summary)
-        VALUES ($1,$2,$3,$4,'B',$5,$6,$7,$8,$9,$10,$11) ON CONFLICT (source_id, ref) DO NOTHING RETURNING id`,
-        [src.id, ref, a.title, geoCountry(a.title), a.posted || null, url, ideasScore(a.title, a.posted), geoSection(a.title), a.sector, dealOf(a.title), a.summary]);
+      const c = analyze({ ref, title: a.title, summary: a.summary, url, posted: a.posted, country: geoCountry(a.title) });
+      const r = await q(`INSERT INTO opportunities (source_id, ref, title, country, type, posted, url, score, section, sector, deal_type, summary, parts)
+        VALUES ($1,$2,$3,$4,'B',$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT (source_id, ref) DO NOTHING RETURNING id`,
+        [src.id, ref, a.title, geoCountry(a.title), a.posted || null, url, c.score, c.section, a.sector, c.deal, a.summary, JSON.stringify(c.parts)]);
       if (r.rows[0]) added++;
     } catch { failed++; }
   }
@@ -361,6 +345,14 @@ async function upgrade(ownerEmail) {
     if (!(await q("SELECT 1 FROM sources WHERE kind='ideas'")).rows[0])
       await q("INSERT INTO sources (name, kind, url, interval_hours) VALUES ('ideas.dk.ge - Kenchadze business ideas','ideas','https://ideas.dk.ge/',12)");
   });
+  await once("classify_v2", async () => {
+    const rows = (await q("SELECT id, ref, title, summary, url, country, posted::text AS posted, score, score_hand FROM opportunities WHERE section IN ('needs','offers') AND (url LIKE 'https://ideas.dk.ge/%' OR url LIKE 'https://een.ec.europa.eu/%') AND ref ~ '^(BR|TR|RDR|[^M])'")).rows;
+    for (const o of rows) {
+      const c = analyze(o);
+      await q("UPDATE opportunities SET section=$2, deal_type=$3, score=$4, parts=$5 WHERE id=$1", [o.id, c.section, c.deal, o.score_hand ? o.score : c.score, JSON.stringify(c.parts)]);
+    }
+    console.log("Re-sorted", rows.length, "cards");
+  });
   await once("tender_sources", async () => {
     await q(`INSERT INTO sources (name, kind, url, interval_hours, section) VALUES
       ('World Bank tenders','worldbank','https://projects.worldbank.org/en/projects-operations/procurement',12,'tenders'),
@@ -439,7 +431,7 @@ const need = (role) => (req, res, next) => (RANK[req.user.role] >= RANK[role] ? 
 api.use((req, res, next) => (req.method === "GET" || req.method === "HEAD" ? next() : need("member")(req, res, next)));
 
 const safeUrl = (u) => { if (!u) return ""; try { const x = new URL(String(u)); return /^https?:$/.test(x.protocol) ? x.toString() : null; } catch { return null; } };
-const SECTIONS = ["needs", "offers", "grants", "tenders"];
+const SECTIONS = ["needs", "offers", "grants", "tenders", "ideas"];
 const dateOrNull = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(d || "") && !isNaN(Date.parse(d)) ? d : null);
 
 api.get("/me", (req, res) => res.json(req.user));
@@ -474,29 +466,9 @@ function scoreParts(o) {
     const diff = n - p.reduce((s, x) => s + x[1], 0);
     return diff ? [...p, ["Other adjustment", diff]] : p;
   }
-  if (o.type === "R" || o.type === "T") p.push(["Research or technology request: needs a lab or your own product", 7]);
-  else if (/ideas\.dk\.ge/.test(o.url || "")) {
-    if (/დახურულია|შეჩერებულია/.test(o.title)) p.push(["The listing is closed", 15]);
-    else {
-      p.push(geoSection(o.title) === "needs" ? ["They are asking for a supplier or partner", 56] : ["It is an offer to join or invest", 50]);
-      if (o.posted && new Date(o.first_seen) - new Date(o.posted) < 14 * 864e5) p.push(["It was fresh when found (under 14 days)", 6]);
-    }
-  } else if (o.ref && /^BR/.test(o.ref)) {
-    const x = o.title.toLowerCase();
-    p.push(["Starting points for any business request", 40]);
-    if (/(distribut|import|agent|reseller|wholesal|broker|commission|trading|retail|supplier|suppliers)/.test(x)) p.push(["A trading role: you can do it without making the product", 12]);
-    if (/(manufactur|produc|contract manufactur|subcontract)/.test(x)) p.push(["Production is involved, which is harder to deliver", -8]);
-    if (/(robot|machine|equipment|laser|battery|semiconductor|medical|pharma|certif|organic|patent)/.test(x)) p.push(["Specialised goods: certificates, machines or expertise", -10]);
-    if (o.posted) {
-      const d = (new Date(o.first_seen) - new Date(o.posted)) / 864e5;
-      const a = d < 30 ? 10 : d < 120 ? 4 : d > 365 ? -25 : d > 240 ? -12 : 0;
-      if (a) p.push([a > 0 ? "The listing was recent when found" : "The listing was old when found", a]);
-    }
-  } else p.push(["Starting points for a card added by hand or from another site", 30]);
-  const rest = n - p.reduce((s, x) => s + x[1], 0);
-  if (!rest) return p;
-  return [[o.score_hand ? "Set by hand. The factors below are for guidance." : "Score from the first import. Its exact points were not saved.", null],
-    ...p.filter((x) => !/^Starting points/.test(x[0])).map(([label, v]) => [label, v > 0 ? "▲" : "▼"])];
+  if (!o.score_hand && o.parts && o.parts.reduce((t, x) => t + x[1], 0) === n) return o.parts;
+  if (o.score_hand) return [["Set by hand. The factors below are for guidance.", null], ...(o.parts || []).filter((x) => x[1] < 0 || x[1] <= 14).map(([label, v]) => [label, v > 0 ? "▲" : "▼"])];
+  return [["Starting points for a card added by hand or from another site", n]];
 }
 
 /* read the original listing: what they ask for, what the partner must do, which countries */
@@ -554,9 +526,7 @@ function analyse(f) {
 function whyScore(o) {
   if (o.section === "grants") return ["Grants are not scored automatically. Set the score yourself when you know how well it fits."];
   if (o.score_hand) return ["This score was set by hand."];
-  if (o.type === "R" || o.type === "T") return ["Research or technology request: you would need a lab or your own product, so it starts very low."];
-  if (/ideas\.dk\.ge/.test(o.url || "")) return ["Estimate for ideas.dk.ge items: requests for a supplier or partner start at 56, offers at 50.", "Items from the last 14 days get +6. Closed ones drop to 15."];
-  return ["Rule of thumb from the title and date, for someone starting with no product of their own.", "Trading roles (distributor, agent, supplier) score higher; factory work, certificates and machines score lower.", "Fresh listings score higher; old ones lose points."];
+  return ["Cards are sorted by what the other side wants: buyers, sales partners and franchises, or ideas and research.", "The score shows how easy it is for someone starting with no product of their own."];
 }
 api.get("/opportunities/:id", wrap(async (req, res) => {
   const id = +req.params.id;
@@ -621,6 +591,8 @@ api.post("/opportunities/:id/study", wrap(async (req, res) => {
 
 /* step by step plans: fixed templates, [days from today, step] */
 const PLANS = {
+  ideas: [[0, "Write down who would pay for this and why"], [3, "Talk to 5 possible customers"], [10, "Work out the costs and a price"], [20, "Try a small test sale"], [30, "Decide: continue or drop it"]],
+  sales: [[0, "Read the offer and check the product and price"], [2, "Ask for the price list, samples and your commission or margin"], [7, "Find 3 to 5 shops or companies in Georgia that may buy"], [14, "Ask for territory terms and whether you must buy stock"], [21, "Agree terms in writing (ask a lawyer)"], [35, "Make the first sale and report back"]],
   needs: [[0, "Read the whole listing and note what they ask for"], [1, "Check you can supply it: source, quantity, price"], [3, "Find 2 or 3 possible suppliers and ask for quotes"], [5, "Write a short company introduction"], [7, "Send your expression of interest"], [14, "Follow up if there is no answer"], [21, "Agree a sample or trial order"], [35, "Agree terms and sign the contract (ask a lawyer)"], [60, "Deliver, get paid, and ask for a repeat order"]],
   offers: [[0, "Read the offer and note what is included"], [2, "Ask for all fees, royalties and the minimum investment"], [5, "Check demand and competitors in your market"], [10, "Talk to an existing partner or franchisee"], [14, "Work out costs, income and break-even"], [21, "Have a lawyer review the contract"], [28, "Decide: sign or walk away"]],
   tenders: [[0, "Read the tender documents and note the deadline"], [1, "Check the qualification requirements you must meet"], [2, "Decide whether to bid: can you deliver at a profit?"], [3, "Ask the buyer to clarify anything unclear"], [5, "Get supplier quotes and calculate your price"], [8, "Prepare the documents, forms and bid security"], [10, "Submit the bid before the deadline"], [30, "Track the result and keep the documents"]],
@@ -629,7 +601,7 @@ const PLANS = {
 api.post("/opportunities/:id/plan", wrap(async (req, res) => {
   const o = (await q("SELECT id, section, owner_id, details FROM opportunities WHERE id=$1", [+req.params.id])).rows[0];
   if (!o) return res.status(404).json({ error: "not found" });
-  const base = PLANS[o.section] || PLANS.needs;
+  const base = (o.deal_type === "Sales partner" ? PLANS.sales : PLANS[o.section]) || PLANS.needs;
   /* listing steps go after the first step and before anything is sent */
   const steps = [base[0], ...(analyse(o.details)?.needs || []).map((n) => [2, n.step]), ...base.slice(1)];
   const have = new Set((await q("SELECT title FROM tasks WHERE opportunity_id=$1", [o.id])).rows.map((r) => r.title));
