@@ -92,6 +92,9 @@ async function migrate() {
   CREATE TABLE IF NOT EXISTS venues (id serial PRIMARY KEY, name text NOT NULL, district text, address text, contact text, phone text, product text, stage text NOT NULL DEFAULT 'to visit', next_date date, notes text, created_at timestamptz DEFAULT now());
   ALTER TABLE venues ADD COLUMN IF NOT EXISTS kind text NOT NULL DEFAULT 'bar';
   CREATE TABLE IF NOT EXISTS harale_items (id serial PRIMARY KEY, tab text NOT NULL, title text, body text, status text, on_date date, cost numeric, place text, result text, link text, user_id int REFERENCES users(id) ON DELETE SET NULL, created_at timestamptz DEFAULT now());
+  ALTER TABLE venues ADD COLUMN IF NOT EXISTS assignee_id int REFERENCES users(id) ON DELETE SET NULL;
+  ALTER TABLE harale_items ADD COLUMN IF NOT EXISTS assignee_id int REFERENCES users(id) ON DELETE SET NULL;
+  CREATE TABLE IF NOT EXISTS harale_comments (id serial PRIMARY KEY, venue_id int REFERENCES venues(id) ON DELETE CASCADE, item_id int REFERENCES harale_items(id) ON DELETE CASCADE, user_id int REFERENCES users(id) ON DELETE SET NULL, body text NOT NULL, created_at timestamptz DEFAULT now());
   `);
 }
 
@@ -581,7 +584,39 @@ function venueFields(b) {
   if (b.next_date !== undefined) out.next_date = dateOrNull(b.next_date);
   return out;
 }
-api.get("/venues", wrap(async (req, res) => res.json((await q("SELECT *, next_date::text AS next_date FROM venues ORDER BY venues.next_date NULLS LAST, name")).rows)));
+/* cards can be given to a person who is allowed to open Harale, and discussed in comments */
+const haPeople = async () => (await q("SELECT id, COALESCE(NULLIF(name,''), split_part(email,'@',1)) AS name, role, pages FROM users ORDER BY id")).rows
+  .filter((u) => u.role === "owner" || !u.pages || u.pages.includes("harale")).map(({ id, name }) => ({ id, name }));
+async function assignee(b, f) {
+  if (b.assignee_id === undefined) return true;
+  if (b.assignee_id === "" || b.assignee_id === null) { f.assignee_id = null; return true; }
+  const who = (await haPeople()).find((u) => u.id === Number(b.assignee_id));
+  if (who) f.assignee_id = who.id;
+  return !!who;
+}
+const WHO = (t, col) => `(SELECT COALESCE(NULLIF(a.name,''), split_part(a.email,'@',1)) FROM users a WHERE a.id=${t}.assignee_id) AS assignee,
+  (SELECT count(*)::int FROM harale_comments c WHERE c.${col}=${t}.id) AS comments`;
+api.get("/harale/people", wrap(async (req, res) => res.json(await haPeople())));
+const target = (b) => (b.venue ? ["venue_id", "venues", parseInt(b.venue, 10) || 0] : ["item_id", "harale_items", parseInt(b.item, 10) || 0]);
+api.get("/harale/comments", wrap(async (req, res) => {
+  const [col, , id] = target(req.query);
+  const rows = (await q(`SELECT c.id, c.body, c.created_at, c.user_id, COALESCE(NULLIF(u.name,''), split_part(u.email,'@',1)) AS author
+    FROM harale_comments c LEFT JOIN users u ON u.id=c.user_id WHERE c.${col}=$1 ORDER BY c.id`, [id])).rows;
+  res.json(rows.map((x) => ({ ...x, can_delete: ownItem(req, x) })));
+}));
+api.post("/harale/comments", wrap(async (req, res) => {
+  const [col, table, id] = target(req.body || {}), body = String(req.body?.body ?? "").trim().slice(0, 4000);
+  if (!body) return res.status(400).json({ error: "Write something first" });
+  if (!(await q(`SELECT 1 FROM ${table} WHERE id=$1`, [id])).rows[0]) return res.status(404).json({ error: "not found" });
+  await q(`INSERT INTO harale_comments (${col}, user_id, body) VALUES ($1,$2,$3)`, [id, req.user.id, body]);
+  res.json({ ok: true });
+}));
+api.delete("/harale/comments/:id", wrap(async (req, res) => {
+  const x = (await q("SELECT user_id FROM harale_comments WHERE id=$1", [+req.params.id])).rows[0];
+  if (x && !ownItem(req, x)) return res.status(403).json({ error: "You don't have permission for this" });
+  await q("DELETE FROM harale_comments WHERE id=$1", [+req.params.id]); res.json({ ok: true });
+}));
+api.get("/venues", wrap(async (req, res) => res.json((await q(`SELECT *, next_date::text AS next_date, ${WHO("venues", "venue_id")} FROM venues ORDER BY venues.next_date NULLS LAST, name`)).rows)));
 api.post("/venues", wrap(async (req, res) => {
   const f = venueFields(req.body || {}); if (!f.name) return res.status(400).json({ error: "name required" });
   const k = Object.keys(f);
@@ -605,8 +640,10 @@ async function addPlaces(text, kind) {
 }
 api.post("/venues/bulk", wrap(async (req, res) => res.json(await addPlaces(req.body?.text, req.body?.kind))));
 api.patch("/venues/:id", wrap(async (req, res) => {
-  const f = venueFields(req.body || {}), k = Object.keys(f);
+  const f = venueFields(req.body || {});
   if (f.name === "") return res.status(400).json({ error: "name required" });
+  if (!(await assignee(req.body || {}, f))) return res.status(400).json({ error: "That person cannot open Harale" });
+  const k = Object.keys(f);
   if (k.length) await q(`UPDATE venues SET ${k.map((c, i) => `${c}=$${i + 1}`)} WHERE id=$${k.length + 1}`, [...Object.values(f), +req.params.id]);
   res.json({ ok: true });
 }));
@@ -639,7 +676,7 @@ api.get("/harale/items", wrap(async (req, res) => {
   const tab = String(req.query.tab || "");
   if (!Object.hasOwn(HA_TABS, tab)) return res.status(400).json({ error: "bad tab" });
   const rows = (await q(`SELECT h.id, h.title, h.body, h.status, h.on_date::text AS on_date, h.cost::float AS cost, h.place, h.result, h.link, h.user_id, h.created_at,
-    COALESCE(NULLIF(u.name,''), split_part(u.email,'@',1)) AS author FROM harale_items h LEFT JOIN users u ON u.id=h.user_id WHERE h.tab=$1
+    COALESCE(NULLIF(u.name,''), split_part(u.email,'@',1)) AS author, h.assignee_id, ${WHO("h", "item_id")} FROM harale_items h LEFT JOIN users u ON u.id=h.user_id WHERE h.tab=$1
     ORDER BY ${tab === "updates" ? "h.id DESC" : "h.on_date NULLS LAST, h.id DESC"}`, [tab])).rows;
   res.json(rows.map((x) => ({ ...x, can_delete: ownItem(req, x) })));
 }));
@@ -658,6 +695,7 @@ api.patch("/harale/items/:id", wrap(async (req, res) => {
   if (!x) return res.status(404).json({ error: "not found" });
   const f = itemFields(req.body || {}, x.tab); if (f.error) return res.status(400).json(f);
   if (f.title === "") return res.status(400).json({ error: "title required" });
+  if (!(await assignee(req.body || {}, f))) return res.status(400).json({ error: "That person cannot open Harale" });
   const k = Object.keys(f);
   if (k.length) await q(`UPDATE harale_items SET ${k.map((c, i) => `${c}=$${i + 1}`)} WHERE id=$${k.length + 1}`, [...Object.values(f), +req.params.id]);
   res.json({ ok: true });

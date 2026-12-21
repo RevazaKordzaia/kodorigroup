@@ -87,8 +87,14 @@
   @media (max-width:980px) { .cards { grid-template-columns:1fr; } }
   input[type=checkbox] { accent-color:#ffe066; }
   .subtabs { display:flex; gap:2px; flex-wrap:wrap; border-bottom:2px solid var(--line); margin-bottom:14px; } .subtabs button { border:0; border-bottom:3px solid transparent; border-radius:0; background:none; box-shadow:none; white-space:nowrap; flex:none; } .subtabs button.on { border-bottom-color:#ffe066; color:#ffe066; }
+  .chead { position:sticky; top:-20px; z-index:2; flex-wrap:nowrap; margin:-8px 0 !important; padding:12px 0; background:#0b0b0b; }
+  @media (max-width:700px) { .chead { top:-12px; } }
   .hcard { display:grid; gap:6px; padding:10px; min-width:0; }
-  .grip { float:right; cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none; padding:6px 12px; margin:-6px -6px 0 6px; font-size:20px; line-height:1; border:1px solid var(--line); border-radius:8px; }
+  .hcard { position:relative; cursor:pointer; align-content:start; -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
+  .hcard > b { overflow-wrap:anywhere; padding-right:48px; }
+  .mv { position:absolute; top:8px; right:8px; width:40px; height:36px; display:grid; place-items:center; border:1px solid var(--line); border-radius:8px; font-size:20px; }
+  .mv select { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; font-size:16px; padding:0; margin:0; }
+  .mv:focus-within { outline:2px solid #ffe066; }
   .ghost { position:fixed; z-index:99; pointer-events:none; background:#111; color:#fff; border:2px solid #fff; border-radius:12px; padding:10px 14px; font-weight:700; max-width:240px; }
   .colm.over { border-color:#fff; border-style:dashed; }
   .dragging { opacity:.4; } body.drag { user-select:none; -webkit-user-select:none; cursor:grabbing; }
@@ -388,14 +394,14 @@ function viewInfo() {
 /* ---------- Harale: inner tabs ---------- */
 const HA = {
   en: { intro: "Harale vodka and gin.", tabs: { where: "Where we are", strategy: "Strategy", marketing: "Marketing", ads: "Ads", needs: "What we need", costs: "Costs", vision: "Future vision", updates: "Updates" },
-    all: "All", add: "Add", addPlace: "Add a place", many: "Add many places", drag: "Drag to another column", manyHint: "One place per line. You can write: name | address | note", added: "Added", skipped: "already saved", name: "Name", district: "District", address: "Address", contact: "Contact person", phone: "Phone", product: "Product", kind: "Type", stage: "Stage", notes: "Notes", save: "Save", next: "Next contact", cal: "Add to phone calendar", map: "Map", call: "Call", del: "Delete", ask: "Delete this?", empty: "Nothing here yet.", due: "Contact today", edit: "Details",
+    all: "All", add: "Add", addPlace: "Add a place", many: "Add many places", manyHint: "One place per line. You can write: name | address | note", added: "Added", skipped: "already saved", name: "Name", district: "District", address: "Address", contact: "Contact person", phone: "Phone", product: "Product", kind: "Type", stage: "Stage", notes: "Notes", save: "Save", next: "Next contact", cal: "Add to phone calendar", map: "Map", call: "Call", del: "Delete", ask: "Delete this?", empty: "Nothing here yet.", due: "Contact today", edit: "Details",
     title: "Title", text: "Details", status: "Status", date: "Date", cost: "Cost, GEL", link: "Link (optional)", platform: "Where (Instagram, Facebook...)", result: "Result", total: "Total cost", update: "What happened?", post: "Post update",
     hint: { strategy: "Goals, buyers, prices and the plan.", marketing: "Posts, events and tastings, with dates.", ads: "Each ad: where it runs, the money and the result.", needs: "Bottles, labels, boxes, money, people and anything else.", updates: "Short news for the team.", costs: "Every cost: production, bottles, rent, transport, taxes and more.", vision: "Where Harale should be in one, three and five years." },
     paid: "Paid", planned: "Not paid yet", other: "Also written on other tabs (not in the total above)",
     stages: { "to visit": "To visit", visited: "Visited", tasting: "Tasting", negotiating: "Negotiating", selling: "Working with us", no: "Not now" }, kinds: { factory: "Factory", shop: "Shop", bar: "Bar", restaurant: "Restaurant", club: "Club", other: "Other" }, products: ["Vodka and gin", "Vodka", "Gin"],
     st: { strategy: { idea: "Idea", doing: "Doing", done: "Done" }, marketing: { idea: "Idea", planned: "Planned", done: "Done" }, ads: { planned: "Planned", running: "Running", finished: "Finished" }, needs: { needed: "Needed", ordered: "Ordered", "have it": "We have it" }, costs: { planned: "Not paid yet", paid: "Paid" }, vision: { idea: "Idea", goal: "Goal", reached: "Reached" } } },
   ka: { intro: "Harale: არაყი და ჯინი.", tabs: { where: "სად ვართ", strategy: "სტრატეგია", marketing: "მარკეტინგი", ads: "რეკლამა", needs: "რა გვჭირდება", costs: "ხარჯები", vision: "მომავლის ხედვა", updates: "სიახლეები" },
-    all: "ყველა", add: "დამატება", addPlace: "ადგილის დამატება", many: "ბევრი ადგილის დამატება", drag: "გადაიტანეთ სხვა სვეტში", manyHint: "თითო ადგილი ცალკე ხაზზე. შეგიძლიათ: სახელი | მისამართი | შენიშვნა", added: "დაემატა", skipped: "უკვე იყო", name: "სახელი", district: "უბანი", address: "მისამართი", contact: "საკონტაქტო პირი", phone: "ტელეფონი", product: "პროდუქტი", kind: "ტიპი", stage: "ეტაპი", notes: "შენიშვნები", save: "შენახვა", next: "შემდეგი კონტაქტი", cal: "ტელეფონის კალენდარში", map: "რუკა", call: "დარეკვა", del: "წაშლა", ask: "წავშალოთ?", empty: "ჯერ არაფერია.", due: "დღეს დასაკავშირებელი", edit: "დეტალები",
+    all: "ყველა", add: "დამატება", addPlace: "ადგილის დამატება", many: "ბევრი ადგილის დამატება", manyHint: "თითო ადგილი ცალკე ხაზზე. შეგიძლიათ: სახელი | მისამართი | შენიშვნა", added: "დაემატა", skipped: "უკვე იყო", name: "სახელი", district: "უბანი", address: "მისამართი", contact: "საკონტაქტო პირი", phone: "ტელეფონი", product: "პროდუქტი", kind: "ტიპი", stage: "ეტაპი", notes: "შენიშვნები", save: "შენახვა", next: "შემდეგი კონტაქტი", cal: "ტელეფონის კალენდარში", map: "რუკა", call: "დარეკვა", del: "წაშლა", ask: "წავშალოთ?", empty: "ჯერ არაფერია.", due: "დღეს დასაკავშირებელი", edit: "დეტალები",
     title: "სათაური", text: "დეტალები", status: "სტატუსი", date: "თარიღი", cost: "ხარჯი, ლარი", link: "ბმული (არასავალდებულო)", platform: "სად (Instagram, Facebook...)", result: "შედეგი", total: "სულ ხარჯი", update: "რა მოხდა?", post: "გამოქვეყნება",
     hint: { strategy: "მიზნები, მყიდველები, ფასები და გეგმა.", marketing: "პოსტები, ღონისძიებები და დეგუსტაციები თარიღებით.", ads: "თითო რეკლამა: სად გადის, თანხა და შედეგი.", needs: "ბოთლები, ეტიკეტები, ყუთები, თანხა, ხალხი და სხვა.", updates: "მოკლე სიახლეები გუნდისთვის.", costs: "ყველა ხარჯი: წარმოება, ბოთლები, ქირა, ტრანსპორტი, გადასახადები და სხვა.", vision: "სად უნდა იყოს Harale ერთ, სამ და ხუთ წელიწადში." },
     paid: "გადახდილი", planned: "გადასახდელი", other: "სხვა ჩანართებში ჩაწერილი (ზემოთ ჯამში არ შედის)",
@@ -436,18 +442,9 @@ async function haWhere(d) {
   const isDue = (v) => v.next_date && v.next_date <= today() && v.stage !== "no";
   const rows = venues.filter((v) => !state.haKind || v.kind === state.haKind);
   const filter = (k, n, c) => `<button data-kind="${k}" class="${(state.haKind || "") === k ? "primary" : ""}">${n} (${c})</button>`;
-  const field = (v, k, extra = "") => `<label style="display:block">${d[k]}<input data-v="${k}" value="${esc(v[k])}" ${extra} ${edit} style="width:100%"></label>`;
-  const place = (v) => `<div class="box hcard" data-venue="${v.id}">
-    <div>${edit ? "" : `<span class="grip" data-grip title="${d.drag}" aria-hidden="true">⠿</span>`}<b style="overflow-wrap:anywhere">${esc(v.name)}</b></div><div class="muted">${esc([d.kinds[v.kind], v.district].filter(Boolean).join(" · "))}</div>
-    ${isDue(v) ? `<div><span class="chip l">${d.due}</span></div>` : v.next_date ? `<div class="muted">${d.next}: ${v.next_date}</div>` : ""}
-    <select data-v="stage" aria-label="${d.stage}" ${edit}>${opts(stages, v.stage)}</select>
-    <details ${state.haOpen === v.id ? "open" : ""}><summary>${d.edit}</summary><div style="display:grid;gap:8px;margin-top:8px">
-      ${field(v, "name")}<label>${d.kind} <select data-v="kind" ${edit}>${opts(kinds, v.kind)}</select></label><label>${d.product} <select data-v="product" ${edit}>${opts(products, v.product)}</select></label>
-      <label>${d.next} <input type="date" data-v="next_date" value="${v.next_date || ""}" ${edit}></label>
-      ${field(v, "district")}${field(v, "address")}${field(v, "contact")}${field(v, "phone", 'type="tel"')}
-      <label style="display:block">${d.notes}<textarea data-v="notes" rows="3" style="width:100%" ${edit}>${esc(v.notes)}</textarea></label>
-      <div class="bar" style="margin:0">${v.next_date ? `<a class="chip" href="/api/venues/${v.id}/calendar.ics" target="_blank">${d.cal}</a>` : ""}<a class="chip" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([v.name, v.address, v.district, "Tbilisi"].filter(Boolean).join(", "))}" target="_blank" rel="noopener">${d.map}</a>
-      ${v.phone ? `<a class="chip" href="tel:${esc(v.phone.replace(/[^+\d]/g, ""))}">${d.call}</a>` : ""}${can("manager") ? `<button class="danger" data-vdel>${d.del}</button>` : ""}</div></div></details></div>`;
+  const place = (v) => `<div class="box hcard" data-venue="${v.id}" tabindex="0" role="button">
+    ${edit ? "" : moveArrow(d, stages, v.stage)}<b>${esc(v.name)}</b><div class="muted">${esc([d.kinds[v.kind], v.district].filter(Boolean).join(" · "))}</div>
+    ${isDue(v) ? `<div><span class="chip l">${d.due}</span></div>` : v.next_date ? `<div class="muted">${d.next}: ${v.next_date}</div>` : ""}${cardFoot(v)}</div>`;
   $("#ha").innerHTML = `<div class="bar">${filter("", d.all, venues.length)}${kinds.map(([k, n]) => filter(k, n, venues.filter((v) => v.kind === k).length)).join("")}</div>
     ${can("member") ? `<details class="box" style="margin-bottom:14px" ${venues.length ? "" : "open"}><summary><b>+ ${d.addPlace}</b></summary><div class="form" style="display:grid;gap:8px;margin-top:10px">
       <input id="h-name" placeholder="${d.name}"><select id="h-kind" aria-label="${d.kind}">${opts(kinds, state.haKind || "bar")}</select>${["district", "address", "contact", "phone"].map((k) => `<input id="h-${k}" placeholder="${d[k]}">`).join("")}<select id="h-product">${opts(products, PRODUCTS[0])}</select>
@@ -472,53 +469,127 @@ async function haWhere(d) {
     try { const r = await api("/venues/bulk", { method: "POST", json: { text, kind: $("#h-mkind").value } }); state.haMsg = `${d.added}: ${r.added}, ${d.skipped}: ${r.skipped}`; state.haKind = ""; haWhere(d); } catch (e) { $("#h-mmsg").textContent = e.message; }
   };
   $$("[data-venue]").forEach((box) => {
-    const id = +box.dataset.venue;
-    box.querySelector("details").ontoggle = (e) => { if (e.target.open) state.haOpen = id; else if (state.haOpen === id) state.haOpen = null; };
-    box.querySelectorAll("[data-v]").forEach((el) => (el.onchange = async () => {
-      await api("/venues/" + id, { method: "PATCH", json: { [el.dataset.v]: el.value } });
-      if (["stage", "kind", "next_date", "phone", "name", "district"].includes(el.dataset.v)) haWhere(d);
-    }));
-    const del = box.querySelector("[data-vdel]");
-    if (del) del.onclick = async () => { if (confirm(d.ask)) { await api("/venues/" + id, { method: "DELETE" }); haWhere(d); } };
+    const v = venues.find((x) => x.id === +box.dataset.venue), move = (stage) => api("/venues/" + v.id, { method: "PATCH", json: { stage } }).catch((e) => alert(e.message)).finally(() => haWhere(d));
+    wireCard(box, () => venueDialog(d, v), move);
+    if (!edit) dragPlace(box, move);
   });
 }
 
-/* move a place to another column: drag the card with a mouse, or its ⠿ handle with a finger */
-function dragPlace(box, d) {
+/* move a place to another column: drag the card with a mouse, or hold it for a moment with a finger */
+function dragPlace(box, drop) {
+  let dragging = false;
+  box.addEventListener("touchmove", (e) => { if (dragging) e.preventDefault(); }, { passive: false });
+  box.oncontextmenu = (e) => e.preventDefault();
   box.onpointerdown = (e) => {
-    if (e.button || e.target.closest("input,select,textarea,button,a,summary,label")) return;
-    if (e.pointerType !== "mouse" && !e.target.closest("[data-grip]")) return;
-    const board = box.closest(".board"), from = box.closest(".colm"), x0 = e.clientX, y0 = e.clientY;
-    let ghost = null, over = null, x = x0, y = y0, timer = null;
+    if (e.button || e.target.closest(".mv")) return;
+    const touch = e.pointerType !== "mouse", board = box.closest(".board"), from = box.closest(".colm"), x0 = e.clientX, y0 = e.clientY;
+    let ghost = null, over = null, x = x0, y = y0, timer = null, hold = null;
     const aim = () => {
       const col = document.elementFromPoint(x, y)?.closest(".colm[data-stage]") || null;
       if (col !== over) { over?.classList.remove("over"); over = col; over?.classList.add("over"); }
+    };
+    const place = () => { ghost.style.left = Math.min(x + 12, innerWidth - ghost.offsetWidth - 4) + "px"; ghost.style.top = y + 12 + "px"; aim(); };
+    const lift = () => {
+      dragging = true; box.dataset.dragged = "1";
+      ghost = document.createElement("div"); ghost.className = "ghost"; ghost.textContent = box.querySelector("b").textContent; document.body.append(ghost);
+      box.classList.add("dragging"); document.body.classList.add("drag"); place();
+      // scroll the board or the page while the finger is near an edge
+      timer = setInterval(() => {
+        const r = board.getBoundingClientRect();
+        board.scrollLeft += x > Math.min(r.right, innerWidth) - 45 ? 14 : x < Math.max(r.left, 0) + 45 ? -14 : 0;
+        const dy = y > innerHeight - 60 ? 14 : y < 70 ? -14 : 0; if (dy) window.scrollBy(0, dy);
+        aim();
+      }, 30);
     };
     const move = (ev) => {
       x = ev.clientX; y = ev.clientY;
       if (!ghost) {
         if (Math.hypot(x - x0, y - y0) < 8) return;
-        ghost = document.createElement("div"); ghost.className = "ghost"; ghost.textContent = box.querySelector("b").textContent; document.body.append(ghost);
-        box.classList.add("dragging"); document.body.classList.add("drag");
-        // scroll the board or the page while the finger is near an edge
-        timer = setInterval(() => {
-          const r = board.getBoundingClientRect();
-          board.scrollLeft += x > Math.min(r.right, innerWidth) - 45 ? 14 : x < Math.max(r.left, 0) + 45 ? -14 : 0;
-          const dy = y > innerHeight - 60 ? 14 : y < 70 ? -14 : 0; if (dy) window.scrollBy(0, dy);
-          aim();
-        }, 30);
+        if (touch) return stop(); // the finger is scrolling, not holding
+        lift();
       }
-      ev.preventDefault(); ghost.style.left = Math.min(x + 12, innerWidth - ghost.offsetWidth - 4) + "px"; ghost.style.top = y + 12 + "px"; aim();
+      ev.preventDefault(); place();
     };
-    const end = async (ev) => {
+    const stop = () => {
       removeEventListener("pointermove", move); removeEventListener("pointerup", end); removeEventListener("pointercancel", end);
-      clearInterval(timer); ghost?.remove(); box.classList.remove("dragging"); document.body.classList.remove("drag"); over?.classList.remove("over");
-      if (!ghost || ev.type !== "pointerup" || !over || over === from) return;
-      state.haScroll = board.scrollLeft;
-      try { await api("/venues/" + box.dataset.venue, { method: "PATCH", json: { stage: over.dataset.stage } }); } finally { haWhere(d); }
+      clearTimeout(hold); clearInterval(timer); ghost?.remove(); box.classList.remove("dragging"); document.body.classList.remove("drag"); over?.classList.remove("over"); dragging = false;
+      setTimeout(() => delete box.dataset.dragged, 50);
+    };
+    const end = (ev) => {
+      const to = ghost && ev.type === "pointerup" && over && over !== from ? over.dataset.stage : null;
+      stop();
+      if (to) { state.haScroll = board.scrollLeft; drop(to); }
     };
     addEventListener("pointermove", move, { passive: false }); addEventListener("pointerup", end); addEventListener("pointercancel", end);
+    if (touch) hold = setTimeout(lift, 350);
   };
+}
+
+/* ---- cards open like tickets: details, a person, comments ---- */
+const CARD_TEXT = {
+  en: { who: "Assigned to", nobody: "Nobody", talk: "Comments", write: "Write something…", send: "Send", close: "Close", move: "Change status", desc: "Description" },
+  ka: { who: "პასუხისმგებელი", nobody: "არავინ", talk: "კომენტარები", write: "დაწერეთ რამე…", send: "გაგზავნა", close: "დახურვა", move: "სტატუსის შეცვლა", desc: "აღწერა" },
+};
+const cardText = () => CARD_TEXT[lang] || CARD_TEXT.en;
+const moveArrow = (d, list, now) => `<span class="mv" title="${cardText().move}">→<select data-move aria-label="${cardText().move}">${opts(list, now)}</select></span>`;
+const cardFoot = (x) => (x.assignee || x.comments ? `<div class="bar" style="margin:0">${x.assignee ? `<span class="chip">${esc(x.assignee)}</span>` : ""}${x.comments ? `<span class="muted">💬 ${x.comments}</span>` : ""}</div>` : "");
+function wireCard(box, open, move) {
+  const arrow = box.querySelector("[data-move]");
+  if (arrow) arrow.onchange = () => move(arrow.value);
+  box.onclick = (e) => { if (!box.dataset.dragged && !e.target.closest(".mv,a,button")) open(); };
+  box.onkeydown = (e) => { if (e.key === "Enter" && e.target === box) open(); };
+}
+/* one window for every kind of card. fields is HTML with data-f inputs; each change is saved at once */
+async function cardDialog({ title, fields, status, x, save, remove, about, refresh, extra = "" }) {
+  const c = cardText(), dlg = $("#dlg"), may = can("member"), people = await api("/harale/people");
+  let queue = Promise.resolve();
+  $("#dlgBody").innerHTML = `<div translate="no" class="form" style="display:grid;gap:10px">
+    <div class="bar chead" style="margin:0;justify-content:space-between"><h3 style="margin:0;overflow-wrap:anywhere" id="c-title">${esc(title)}</h3><button type="button" id="x">${c.close}</button></div>
+    <div class="bar" style="margin:0">${status}<label>${c.who} <select data-f="assignee_id" ${may ? "" : "disabled"}>${opts([["", c.nobody], ...people.map((u) => [String(u.id), u.name])], String(x.assignee_id ?? ""))}</select></label></div>
+    ${fields}${extra}<div class="err" id="c-err"></div>
+    <h4 style="margin:6px 0 0">${c.talk}</h4><div id="c-list"></div>
+    ${may ? `<textarea id="c-new" rows="3" placeholder="${c.write}"></textarea><div><button type="button" class="primary" id="c-send">${c.send}</button></div>` : ""}
+    ${remove ? `<div><button type="button" class="danger" id="c-del">${HA[lang]?.del || HA.en.del}</button></div>` : ""}</div>`;
+  const fail = (e) => { $("#c-err").textContent = t(e.message); };
+  const talk = async () => {
+    const list = await api("/harale/comments?" + about);
+    if (!$("#c-list")) return;
+    $("#c-list").innerHTML = list.map((m) => `<div style="border-top:1px solid var(--line);padding:8px 0"><div class="muted">${esc(m.author || "")} · ${new Date(m.created_at).toLocaleString()}</div>
+      <div style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(m.body)}</div>${m.can_delete ? `<button type="button" class="danger" data-cdel="${m.id}">${HA[lang]?.del || HA.en.del}</button>` : ""}</div>`).join("") || `<div class="muted">–</div>`;
+    $$("[data-cdel]").forEach((b) => (b.onclick = async () => { try { await api("/harale/comments/" + b.dataset.cdel, { method: "DELETE" }); talk(); } catch (e) { fail(e); } }));
+  };
+  $$("#dlgBody [data-f]").forEach((el) => (el.onchange = () => {
+    const json = { [el.dataset.f]: el.value };
+    queue = queue.then(() => save(json)).then(() => { $("#c-err").textContent = ""; if (el.dataset.f === "name" || el.dataset.f === "title") $("#c-title").textContent = el.value; }).catch(fail);
+  }));
+  if ($("#c-send")) $("#c-send").onclick = async () => {
+    const body = $("#c-new").value;
+    if (!body.trim()) return $("#c-new").focus();
+    $("#c-send").disabled = true;
+    try { await api("/harale/comments", { method: "POST", json: { ...Object.fromEntries(new URLSearchParams(about)), body } }); $("#c-new").value = ""; await talk(); } catch (e) { fail(e); }
+    $("#c-send").disabled = false;
+  };
+  if ($("#c-del")) $("#c-del").onclick = async () => { if (confirm((HA[lang] || HA.en).ask)) { await remove(); dlg.close(); } };
+  $("#x").onclick = () => { document.activeElement?.blur(); dlg.close(); };
+  dlg.oncancel = () => document.activeElement?.blur();
+  dlg.onclose = () => { dlg.onclose = dlg.oncancel = null; queue.finally(refresh); };
+  dlg.showModal(); $("#dlgBody").scrollTop = 0; talk().catch(fail);
+}
+function venueDialog(d, v) {
+  const edit = can("member") ? "" : "disabled";
+  const field = (k, extra = "") => `<label style="display:block">${d[k]}<input data-f="${k}" value="${esc(v[k])}" ${extra} ${edit} style="width:100%"></label>`;
+  const url = "/venues/" + v.id;
+  cardDialog({
+    title: v.name, x: v, about: "venue=" + v.id,
+    status: `<label>${d.stage} <select data-f="stage" ${edit}>${opts(Object.entries(d.stages), v.stage)}</select></label>`,
+    fields: `<label style="display:block">${cardText().desc}<textarea data-f="notes" rows="4" style="width:100%" ${edit}>${esc(v.notes)}</textarea></label>
+      ${field("name")}<div class="bar" style="margin:0"><label>${d.kind} <select data-f="kind" ${edit}>${opts(Object.entries(d.kinds), v.kind)}</select></label><label>${d.product} <select data-f="product" ${edit}>${opts(PRODUCTS.map((p, i) => [p, d.products[i]]), v.product)}</select></label></div>
+      <label>${d.next} <input type="date" data-f="next_date" value="${v.next_date || ""}" ${edit}></label>${field("district")}${field("address")}${field("contact")}${field("phone", 'type="tel"')}`,
+    extra: `<div class="bar" style="margin:0">${v.next_date ? `<a class="chip" href="/api/venues/${v.id}/calendar.ics" target="_blank">${d.cal}</a>` : ""}<a class="chip" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([v.name, v.address, v.district, "Tbilisi"].filter(Boolean).join(", "))}" target="_blank" rel="noopener">${d.map}</a>${v.phone ? `<a class="chip" href="tel:${esc(v.phone.replace(/[^+\d]/g, ""))}">${d.call}</a>` : ""}</div>`,
+    save: (json) => api(url, { method: "PATCH", json }),
+    remove: can("manager") ? () => api(url, { method: "DELETE" }) : null,
+    refresh: () => { if (haHere("where")) { state.haScroll = $(".board")?.scrollLeft || 0; haWhere(d); } },
+  });
 }
 
 /* strategy, marketing, ads, needs and updates: simple cards the team fills in */
@@ -544,11 +615,10 @@ async function haItems(d, tab) {
     : `<details class="box" style="margin-bottom:14px" ${items.length ? "" : "open"}><summary><b>+ ${d.add}</b></summary><div id="n-form" style="display:grid;gap:8px;margin-top:10px">${fields({})}<button class="primary" id="n-save">${d.save}</button></div></details>`;
   const link = (x) => (x.link ? `<a class="chip" href="${esc(x.link)}" target="_blank" rel="noopener">↗</a>` : "");
   const one = (x) => upd
-    ? `<div class="box" data-item="${x.id}"><div class="muted">${esc(x.author || "")} · ${new Date(x.created_at).toLocaleString()}</div><div style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(x.body)}</div>${x.can_delete ? `<button class="danger" data-idel style="margin-top:8px">${d.del}</button>` : ""}</div>`
-    : `<div class="box" data-item="${x.id}" style="display:grid;gap:8px;min-width:0"><b style="overflow-wrap:anywhere">${esc(x.title)}</b>
-      <div class="bar" style="margin:0"><select data-f="status" aria-label="${d.status}" ${edit}>${opts(Object.entries(st), x.status)}</select>${x.on_date ? `<span class="chip">${x.on_date}</span>` : ""}${x.cost != null ? `<span class="chip y">${x.cost.toLocaleString("en-US")} GEL</span>` : ""}${link(x)}</div>
-      ${x.body ? `<div style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(x.body)}</div>` : ""}${x.result ? `<div class="muted">${d.result}: ${esc(x.result)}</div>` : ""}
-      <details ${state.haOpen === "i" + x.id ? "open" : ""}><summary>${d.edit}</summary><div style="display:grid;gap:8px;margin-top:8px">${fields(x)}${x.can_delete ? `<div><button class="danger" data-idel>${d.del}</button></div>` : ""}</div></details></div>`;
+    ? `<div class="box hcard" data-item="${x.id}" tabindex="0" role="button"><div class="muted">${esc(x.author || "")} · ${new Date(x.created_at).toLocaleString()}</div><div style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(x.body)}</div>${cardFoot(x)}</div>`
+    : `<div class="box hcard" data-item="${x.id}" tabindex="0" role="button">${edit ? "" : moveArrow(d, Object.entries(st), x.status)}<b>${esc(x.title)}</b>
+      <div class="bar" style="margin:0"><span class="chip">${st[x.status] || ""}</span>${x.on_date ? `<span class="chip">${x.on_date}</span>` : ""}${x.cost != null ? `<span class="chip y">${x.cost.toLocaleString("en-US")} GEL</span>` : ""}${link(x)}</div>
+      ${x.body ? `<div style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(x.body)}</div>` : ""}${x.result ? `<div class="muted">${d.result}: ${esc(x.result)}</div>` : ""}${cardFoot(x)}</div>`;
   $("#ha").innerHTML = `<p class="muted">${d.hint[tab]}</p>${tab === "costs" ? `<div class="bar"><span class="chip y">${d.total}: ${gel(total)}</span><span class="chip g">${d.paid}: ${gel(sumOf("paid"))}</span><span class="chip l">${d.planned}: ${gel(sumOf("planned"))}</span></div>${others.some(([, v]) => v) ? `<p class="muted">${d.other}: ${others.filter(([, v]) => v).map(([k, v]) => `${d.tabs[k]} ${gel(v)}`).join(" · ")}</p>` : ""}` : money && total ? `<p><span class="chip y">${d.total}: ${gel(total)}</span></p>` : ""}${add}
     <div ${upd ? 'style="display:grid;gap:12px;max-width:760px"' : 'class="grid2"'}>${items.map(one).join("") || `<div class="box">${d.empty}</div>`}</div>`;
   const fail = (e) => alert(e.message);
@@ -559,13 +629,16 @@ async function haItems(d, tab) {
     try { await api("/harale/items", { method: "POST", json: { ...json, tab } }); haItems(d, tab); } catch (e) { $("#n-save").disabled = false; fail(e); }
   };
   $$("[data-item]").forEach((box) => {
-    const id = +box.dataset.item, det = box.querySelector("details");
-    if (det) det.ontoggle = () => { if (det.open) state.haOpen = "i" + id; else if (state.haOpen === "i" + id) state.haOpen = null; };
-    box.querySelectorAll("[data-f]").forEach((el) => (el.onchange = async () => {
-      try { await api("/harale/items/" + id, { method: "PATCH", json: { [el.dataset.f]: el.value } }); haItems(d, tab); } catch (e) { fail(e); }
-    }));
-    const del = box.querySelector("[data-idel]");
-    if (del) del.onclick = async () => { if (confirm(d.ask)) { await api("/harale/items/" + id, { method: "DELETE" }); haItems(d, tab); } };
+    const x = items.find((i) => i.id === +box.dataset.item), url = "/harale/items/" + x.id;
+    const open = () => cardDialog({
+      title: upd ? d.tabs[tab] : x.title, x, about: "item=" + x.id,
+      status: upd ? "" : `<label>${d.status} <select data-f="status" ${edit}>${opts(Object.entries(st), x.status)}</select></label>`,
+      fields: upd ? area("body", d.text, x.body, 5) : fields(x),
+      save: (json) => api(url, { method: "PATCH", json }),
+      remove: x.can_delete ? () => api(url, { method: "DELETE" }) : null,
+      refresh: () => { if (haHere(tab)) haItems(d, tab); },
+    });
+    wireCard(box, open, (status) => api(url, { method: "PATCH", json: { status } }).catch(fail).finally(() => haItems(d, tab)));
   });
 }
 
