@@ -3,13 +3,17 @@ services:
     name: salve-crm
     runtime: node
     plan: free
+    rootDir: Salve-CRM-upload
     buildCommand: npm install
     startCommand: npm start
     healthCheckPath: /healthz
     envVars:
+      - key: NODE_VERSION
+        value: "22"
       - key: DATABASE_URL
         sync: false
       - key: OWNER_EMAIL
         sync: false
       - key: OWNER_PASSWORD
         sync: false
+        
