@@ -88,6 +88,10 @@
   input[type=checkbox] { accent-color:#ffe066; }
   .subtabs { display:flex; gap:2px; flex-wrap:wrap; border-bottom:2px solid var(--line); margin-bottom:14px; } .subtabs button { border:0; border-bottom:3px solid transparent; border-radius:0; background:none; box-shadow:none; white-space:nowrap; flex:none; } .subtabs button.on { border-bottom-color:#ffe066; color:#ffe066; }
   .hcard { display:grid; gap:6px; padding:10px; min-width:0; }
+  .grip { float:right; cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none; padding:6px 12px; margin:-6px -6px 0 6px; font-size:20px; line-height:1; border:1px solid var(--line); border-radius:8px; }
+  .ghost { position:fixed; z-index:99; pointer-events:none; background:#111; color:#fff; border:2px solid #fff; border-radius:12px; padding:10px 14px; font-weight:700; max-width:240px; }
+  .colm.over { border-color:#fff; border-style:dashed; }
+  .dragging { opacity:.4; } body.drag { user-select:none; -webkit-user-select:none; cursor:grabbing; }
   .grid2 > * { min-width:0; } .form select, .form input:not([type=checkbox]):not([type=number]) { width:100%; min-width:0; }
   h1 .logo { width:34px; height:34px; vertical-align:middle; margin-right:8px; border-radius:8px; } aside h1 .logo { width:26px; height:26px; margin-right:5px; }
   .top { display:flex; justify-content:space-between; align-items:center; gap:10px; } #menu { display:none; }
@@ -384,14 +388,14 @@ function viewInfo() {
 /* ---------- Harale: inner tabs ---------- */
 const HA = {
   en: { intro: "Harale vodka and gin.", tabs: { where: "Where we are", strategy: "Strategy", marketing: "Marketing", ads: "Ads", needs: "What we need", costs: "Costs", vision: "Future vision", updates: "Updates" },
-    all: "All", add: "Add", addPlace: "Add a place", many: "Add many places", manyHint: "One place per line. You can write: name | address | note", added: "Added", skipped: "already saved", name: "Name", district: "District", address: "Address", contact: "Contact person", phone: "Phone", product: "Product", kind: "Type", stage: "Stage", notes: "Notes", save: "Save", next: "Next contact", cal: "Add to phone calendar", map: "Map", call: "Call", del: "Delete", ask: "Delete this?", empty: "Nothing here yet.", due: "Contact today", edit: "Details",
+    all: "All", add: "Add", addPlace: "Add a place", many: "Add many places", drag: "Drag to another column", manyHint: "One place per line. You can write: name | address | note", added: "Added", skipped: "already saved", name: "Name", district: "District", address: "Address", contact: "Contact person", phone: "Phone", product: "Product", kind: "Type", stage: "Stage", notes: "Notes", save: "Save", next: "Next contact", cal: "Add to phone calendar", map: "Map", call: "Call", del: "Delete", ask: "Delete this?", empty: "Nothing here yet.", due: "Contact today", edit: "Details",
     title: "Title", text: "Details", status: "Status", date: "Date", cost: "Cost, GEL", link: "Link (optional)", platform: "Where (Instagram, Facebook...)", result: "Result", total: "Total cost", update: "What happened?", post: "Post update",
     hint: { strategy: "Goals, buyers, prices and the plan.", marketing: "Posts, events and tastings, with dates.", ads: "Each ad: where it runs, the money and the result.", needs: "Bottles, labels, boxes, money, people and anything else.", updates: "Short news for the team.", costs: "Every cost: production, bottles, rent, transport, taxes and more.", vision: "Where Harale should be in one, three and five years." },
     paid: "Paid", planned: "Not paid yet", other: "Also written on other tabs (not in the total above)",
     stages: { "to visit": "To visit", visited: "Visited", tasting: "Tasting", negotiating: "Negotiating", selling: "Working with us", no: "Not now" }, kinds: { factory: "Factory", shop: "Shop", bar: "Bar", restaurant: "Restaurant", club: "Club", other: "Other" }, products: ["Vodka and gin", "Vodka", "Gin"],
     st: { strategy: { idea: "Idea", doing: "Doing", done: "Done" }, marketing: { idea: "Idea", planned: "Planned", done: "Done" }, ads: { planned: "Planned", running: "Running", finished: "Finished" }, needs: { needed: "Needed", ordered: "Ordered", "have it": "We have it" }, costs: { planned: "Not paid yet", paid: "Paid" }, vision: { idea: "Idea", goal: "Goal", reached: "Reached" } } },
   ka: { intro: "Harale: არაყი და ჯინი.", tabs: { where: "სად ვართ", strategy: "სტრატეგია", marketing: "მარკეტინგი", ads: "რეკლამა", needs: "რა გვჭირდება", costs: "ხარჯები", vision: "მომავლის ხედვა", updates: "სიახლეები" },
-    all: "ყველა", add: "დამატება", addPlace: "ადგილის დამატება", many: "ბევრი ადგილის დამატება", manyHint: "თითო ადგილი ცალკე ხაზზე. შეგიძლიათ: სახელი | მისამართი | შენიშვნა", added: "დაემატა", skipped: "უკვე იყო", name: "სახელი", district: "უბანი", address: "მისამართი", contact: "საკონტაქტო პირი", phone: "ტელეფონი", product: "პროდუქტი", kind: "ტიპი", stage: "ეტაპი", notes: "შენიშვნები", save: "შენახვა", next: "შემდეგი კონტაქტი", cal: "ტელეფონის კალენდარში", map: "რუკა", call: "დარეკვა", del: "წაშლა", ask: "წავშალოთ?", empty: "ჯერ არაფერია.", due: "დღეს დასაკავშირებელი", edit: "დეტალები",
+    all: "ყველა", add: "დამატება", addPlace: "ადგილის დამატება", many: "ბევრი ადგილის დამატება", drag: "გადაიტანეთ სხვა სვეტში", manyHint: "თითო ადგილი ცალკე ხაზზე. შეგიძლიათ: სახელი | მისამართი | შენიშვნა", added: "დაემატა", skipped: "უკვე იყო", name: "სახელი", district: "უბანი", address: "მისამართი", contact: "საკონტაქტო პირი", phone: "ტელეფონი", product: "პროდუქტი", kind: "ტიპი", stage: "ეტაპი", notes: "შენიშვნები", save: "შენახვა", next: "შემდეგი კონტაქტი", cal: "ტელეფონის კალენდარში", map: "რუკა", call: "დარეკვა", del: "წაშლა", ask: "წავშალოთ?", empty: "ჯერ არაფერია.", due: "დღეს დასაკავშირებელი", edit: "დეტალები",
     title: "სათაური", text: "დეტალები", status: "სტატუსი", date: "თარიღი", cost: "ხარჯი, ლარი", link: "ბმული (არასავალდებულო)", platform: "სად (Instagram, Facebook...)", result: "შედეგი", total: "სულ ხარჯი", update: "რა მოხდა?", post: "გამოქვეყნება",
     hint: { strategy: "მიზნები, მყიდველები, ფასები და გეგმა.", marketing: "პოსტები, ღონისძიებები და დეგუსტაციები თარიღებით.", ads: "თითო რეკლამა: სად გადის, თანხა და შედეგი.", needs: "ბოთლები, ეტიკეტები, ყუთები, თანხა, ხალხი და სხვა.", updates: "მოკლე სიახლეები გუნდისთვის.", costs: "ყველა ხარჯი: წარმოება, ბოთლები, ქირა, ტრანსპორტი, გადასახადები და სხვა.", vision: "სად უნდა იყოს Harale ერთ, სამ და ხუთ წელიწადში." },
     paid: "გადახდილი", planned: "გადასახდელი", other: "სხვა ჩანართებში ჩაწერილი (ზემოთ ჯამში არ შედის)",
@@ -420,7 +424,7 @@ async function haWhere(d) {
   const filter = (k, n, c) => `<button data-kind="${k}" class="${(state.haKind || "") === k ? "primary" : ""}">${n} (${c})</button>`;
   const field = (v, k, extra = "") => `<label style="display:block">${d[k]}<input data-v="${k}" value="${esc(v[k])}" ${extra} ${edit} style="width:100%"></label>`;
   const place = (v) => `<div class="box hcard" data-venue="${v.id}">
-    <b style="overflow-wrap:anywhere">${esc(v.name)}</b><div class="muted">${esc([d.kinds[v.kind], v.district].filter(Boolean).join(" · "))}</div>
+    <div>${edit ? "" : `<span class="grip" data-grip title="${d.drag}" aria-hidden="true">⠿</span>`}<b style="overflow-wrap:anywhere">${esc(v.name)}</b></div><div class="muted">${esc([d.kinds[v.kind], v.district].filter(Boolean).join(" · "))}</div>
     ${isDue(v) ? `<div><span class="chip l">${d.due}</span></div>` : v.next_date ? `<div class="muted">${d.next}: ${v.next_date}</div>` : ""}
     <select data-v="stage" aria-label="${d.stage}" ${edit}>${opts(stages, v.stage)}</select>
     <details ${state.haOpen === v.id ? "open" : ""}><summary>${d.edit}</summary><div style="display:grid;gap:8px;margin-top:8px">
@@ -438,8 +442,10 @@ async function haWhere(d) {
       <div class="muted">${d.manyHint}</div><textarea id="h-many" aria-label="${d.many}" rows="8" style="width:100%"></textarea>
       <select id="h-mkind" aria-label="${d.kind}">${opts(kinds, state.haKind || "bar")}</select>
       <button class="primary" id="h-msave">${d.add}</button><div class="muted" id="h-mmsg">${state.haMsg || ""}</div></div></details>` : ""}
-    <div class="board">${stages.map(([k, n]) => { const list = rows.filter((v) => v.stage === k); return `<div class="colm"><h3><span>${n}</span><span>${list.length}</span></h3>${list.map(place).join("")}</div>`; }).join("")}</div>`;
+    <div class="board">${stages.map(([k, n]) => { const list = rows.filter((v) => v.stage === k); return `<div class="colm" data-stage="${k}"><h3><span>${n}</span><span>${list.length}</span></h3>${list.map(place).join("")}</div>`; }).join("")}</div>`;
   $$("[data-kind]").forEach((b) => (b.onclick = () => { state.haKind = b.dataset.kind; haWhere(d); }));
+  if ($(".board")) $(".board").scrollLeft = state.haScroll || 0;
+  if (!edit) $$("[data-venue]").forEach((box) => dragPlace(box, d));
   if ($("#h-save")) $("#h-save").onclick = async () => {
     const json = Object.fromEntries(["name", "kind", "district", "address", "contact", "phone", "product"].map((k) => [k, $("#h-" + k).value]));
     if (!json.name.trim()) return $("#h-name").focus();
@@ -461,6 +467,44 @@ async function haWhere(d) {
     const del = box.querySelector("[data-vdel]");
     if (del) del.onclick = async () => { if (confirm(d.ask)) { await api("/venues/" + id, { method: "DELETE" }); haWhere(d); } };
   });
+}
+
+/* move a place to another column: drag the card with a mouse, or its ⠿ handle with a finger */
+function dragPlace(box, d) {
+  box.onpointerdown = (e) => {
+    if (e.button || e.target.closest("input,select,textarea,button,a,summary,label")) return;
+    if (e.pointerType !== "mouse" && !e.target.closest("[data-grip]")) return;
+    const board = box.closest(".board"), from = box.closest(".colm"), x0 = e.clientX, y0 = e.clientY;
+    let ghost = null, over = null, x = x0, y = y0, timer = null;
+    const aim = () => {
+      const col = document.elementFromPoint(x, y)?.closest(".colm[data-stage]") || null;
+      if (col !== over) { over?.classList.remove("over"); over = col; over?.classList.add("over"); }
+    };
+    const move = (ev) => {
+      x = ev.clientX; y = ev.clientY;
+      if (!ghost) {
+        if (Math.hypot(x - x0, y - y0) < 8) return;
+        ghost = document.createElement("div"); ghost.className = "ghost"; ghost.textContent = box.querySelector("b").textContent; document.body.append(ghost);
+        box.classList.add("dragging"); document.body.classList.add("drag");
+        // scroll the board or the page while the finger is near an edge
+        timer = setInterval(() => {
+          const r = board.getBoundingClientRect();
+          board.scrollLeft += x > Math.min(r.right, innerWidth) - 45 ? 14 : x < Math.max(r.left, 0) + 45 ? -14 : 0;
+          const dy = y > innerHeight - 60 ? 14 : y < 70 ? -14 : 0; if (dy) window.scrollBy(0, dy);
+          aim();
+        }, 30);
+      }
+      ev.preventDefault(); ghost.style.left = Math.min(x + 12, innerWidth - ghost.offsetWidth - 4) + "px"; ghost.style.top = y + 12 + "px"; aim();
+    };
+    const end = async (ev) => {
+      removeEventListener("pointermove", move); removeEventListener("pointerup", end); removeEventListener("pointercancel", end);
+      clearInterval(timer); ghost?.remove(); box.classList.remove("dragging"); document.body.classList.remove("drag"); over?.classList.remove("over");
+      if (!ghost || ev.type !== "pointerup" || !over || over === from) return;
+      state.haScroll = board.scrollLeft;
+      try { await api("/venues/" + box.dataset.venue, { method: "PATCH", json: { stage: over.dataset.stage } }); } finally { haWhere(d); }
+    };
+    addEventListener("pointermove", move, { passive: false }); addEventListener("pointerup", end); addEventListener("pointercancel", end);
+  };
 }
 
 /* strategy, marketing, ads, needs and updates: simple cards the team fills in */
