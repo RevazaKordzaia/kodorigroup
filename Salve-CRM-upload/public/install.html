@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="KODORIGROUP">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<title>Install KODORIGROUP</title>
+<style>
+  body { margin:0; background:#000; color:#f2f2f2; font:17px/1.5 system-ui,sans-serif; }
+  main { max-width:440px; margin:0 auto; padding:28px 18px calc(32px + env(safe-area-inset-bottom)); }
+  img { border-radius:22px; border:1px solid #333; display:block; }
+  h1 { font-size:24px; margin:14px 0 4px; }
+  .box { border:2px solid #2e2e2e; border-radius:16px; padding:4px 16px 12px; margin-top:18px; }
+  button, a.btn { display:block; box-sizing:border-box; width:100%; margin-top:14px; padding:13px; border:0; border-radius:12px; background:#ffe066; color:#000; font:700 17px system-ui,sans-serif; text-align:center; text-decoration:none; }
+  a.open { background:#1c1c1c; color:#f2f2f2; border:1px solid #444; }
+  .muted { color:#a6a6a6; font-size:14px; }
+  [hidden] { display:none; }
+</style>
+</head>
+<body>
+<main>
+  <img src="/icon-192.png" width="96" height="96" alt="">
+  <h1>KODORIGROUP</h1>
+  <div class="muted">Put the app on your phone.<br>დააყენე აპი ტელეფონში.</div>
+  <button id="go" hidden>Install / დაყენება</button>
+  <div class="box" id="ios">
+    <h3>iPhone</h3>
+    <ol><li>Open this page in <b>Safari</b>.</li><li>Tap <b>Share</b> (square with an arrow).</li><li>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</li></ol>
+    <ol lang="ka"><li>გახსენი ეს გვერდი <b>Safari</b>-ში.</li><li>დააჭირე <b>Share</b> ღილაკს (კვადრატი ისრით).</li><li>აირჩიე <b>Add to Home Screen</b>, შემდეგ <b>Add</b>.</li></ol>
+  </div>
+  <div class="box" id="android">
+    <h3>Android</h3>
+    <ol><li>Open this page in <b>Chrome</b>.</li><li>Tap the menu (three dots).</li><li>Tap <b>Install app</b> or <b>Add to Home screen</b>.</li></ol>
+    <ol lang="ka"><li>გახსენი ეს გვერდი <b>Chrome</b>-ში.</li><li>დააჭირე მენიუს (სამი წერტილი).</li><li>აირჩიე <b>Install app</b> ან <b>Add to Home screen</b>.</li></ol>
+  </div>
+  <a class="btn open" href="/">Open the CRM / გახსნა</a>
+</main>
+<script>
+  if (navigator.standalone || matchMedia("(display-mode: standalone)").matches) location.replace("/");
+  const ua = navigator.userAgent;
+  if (/iPhone|iPad|iPod/.test(ua)) document.getElementById("android").hidden = true;
+  if (/Android/.test(ua)) document.getElementById("ios").hidden = true;
+  let prompt_;
+  addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); prompt_ = e; document.getElementById("go").hidden = false; });
+  document.getElementById("go").onclick = async () => { if (!prompt_) return; prompt_.prompt(); await prompt_.userChoice; prompt_ = null; document.getElementById("go").hidden = true; };
+</script>
+</body>
+</html>

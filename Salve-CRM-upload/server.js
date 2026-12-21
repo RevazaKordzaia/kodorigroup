@@ -749,6 +749,7 @@ api.delete("/admin/users/:id", need("owner"), wrap(async (req, res) => {
   await q("DELETE FROM users WHERE id=$1", [id]); res.json({ ok: true });
 }));
 
+app.get("/install", (req, res) => res.sendFile(path.join(__dirname, "public", "install.html")));
 app.use(express.static(path.join(__dirname, "public")));
 
 bootstrap().then(() => {
