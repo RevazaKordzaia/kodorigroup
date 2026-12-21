@@ -140,7 +140,7 @@ function shell() {
 }
 
 /* ---------- card look ---------- */
-const level = (o) => (o.section === "grants" && !o.score ? ["n", "not scored"] : o.score >= 65 ? ["g", "very easy"] : o.score >= 50 ? ["y", "doable"] : o.score >= 40 ? ["o", "hard"] : ["l", "very hard"]);
+const level = (o) => (o.section === "grants" && !o.score ? ["n", "not scored"] : o.score >= 65 ? ["g", "very easy"] : o.score >= 50 ? ["y", "doable"] : ["l", "low chance"]);
 const age = (d) => (d ? (Date.now() - new Date(d).getTime()) / 864e5 : null);
 const today = () => new Date().toLocaleDateString("en-CA");
 const closed = (o) => (o.deadline ? o.deadline < today() : /დახურულია/.test(o.title) || age(o.posted) > 365);
@@ -213,7 +213,7 @@ function viewCards(section) {
     const rows = filtered(base);
     const stats = section ? "" : `<div class="stats"><div class="g"><b>${base.filter((o) => o.score >= 65 && !closed(o)).length}</b>easy wins</div><div><b>${base.filter(isNew).length}</b>new in the last 14 days</div>
       <div><b>${base.filter((o) => !o.owner_id && o.score >= 50 && !closed(o)).length}</b>good cards nobody has taken</div><div><b>${base.filter((o) => o.owner_id === state.me.id).length}</b>cards on your page</div></div>
-      <p>Higher score = easier to start. <span class="chip g">65+ very easy</span> <span class="chip y">50–64 doable</span> <span class="chip o">40–49 hard</span> <span class="chip l">under 40 very hard</span></p>`;
+      <p>Higher score = easier to start. <span class="chip g">65+ very easy</span> <span class="chip y">50–64 doable</span> <span class="chip l">under 50 low chance</span></p>`;
     $("#main").innerHTML = `<h2>${section ? SECTION[section] : "News"}</h2>${stats}${filterBar(base, section)}<p class="muted">${rows.length} cards</p>
       <div class="cards">${rows.slice(0, state.shown).map(card).join("") || '<div class="box">Nothing here yet.</div>'}</div>
       ${rows.length > state.shown ? `<p><button id="more">Show more</button></p>` : ""}`;
@@ -327,7 +327,7 @@ let onlyMine = true;
 function viewTasks() {
   const rows = state.tasks.filter((t) => !onlyMine || t.user_id === state.me.id || (!t.user_id && can("owner")));
   $("#main").innerHTML = `<h2>Tasks</h2><div class="box"><div class="bar"><label><input type="checkbox" id="om" ${onlyMine ? "checked" : ""}> only my tasks</label>${can("member") ? '<input id="tt" placeholder="New task" style="min-width:260px"><input id="td" type="date"><button class="primary" id="ta">Add</button>' : ""}</div>
-  ${rows.map((t) => `<div class="li ${t.done ? "done" : ""}"><input type="checkbox" data-tk="${t.id}" ${t.done ? "checked" : ""} ${can("member") ? "" : "disabled"}><span class="tx">${esc(t.title)}</span>${t.due ? `<span class="chip ${!t.done && t.due < today() ? "o" : ""}">${t.due}</span>` : ""}${t.opportunity ? `<a href="#" data-op="${t.opportunity_id}">${esc(t.opportunity)}</a>` : ""}${can("member") ? `<button class="danger" data-dt="${t.id}">✕</button>` : ""}</div>`).join("") || '<div class="muted">No tasks</div>'}</div>`;
+  ${rows.map((t) => `<div class="li ${t.done ? "done" : ""}"><input type="checkbox" data-tk="${t.id}" ${t.done ? "checked" : ""} ${can("member") ? "" : "disabled"}><span class="tx">${esc(t.title)}</span>${t.due ? `<span class="chip ${!t.done && t.due < today() ? "l" : ""}">${t.due}</span>` : ""}${t.opportunity ? `<a href="#" data-op="${t.opportunity_id}">${esc(t.opportunity)}</a>` : ""}${can("member") ? `<button class="danger" data-dt="${t.id}">✕</button>` : ""}</div>`).join("") || '<div class="muted">No tasks</div>'}</div>`;
   $("#om").onchange = (e) => { onlyMine = e.target.checked; shell(); };
   if ($("#ta")) $("#ta").onclick = async () => { if (!$("#tt").value.trim()) return; await api("/tasks", { method: "POST", json: { title: $("#tt").value.trim(), due: $("#td").value || null } }); reload(); };
   $$("[data-tk]").forEach((c) => (c.onchange = async () => { await api("/tasks/" + c.dataset.tk, { method: "PATCH", json: { done: c.checked } }); reload(); }));
@@ -381,7 +381,7 @@ function viewIntegrations() {
   $("#main").innerHTML = `<h2>Integrations</h2><div class="grid2"><div class="box"><h3>Sources</h3>
   <p class="muted">Sources refresh on their schedule. Your comments and changes are not overwritten.</p>
   ${state.sources.map((s) => `<div class="li" style="align-items:start"><div style="flex:1;overflow-wrap:anywhere"><b>${esc(s.name)}</b> <span class="chip">${s.kind}</span> <span class="chip">${s.section}</span><br><span class="muted">${esc(s.url.slice(0, 80))}</span><br>
-    <span class="muted">${s.total} items${s.kind === "manual" ? "" : ` · every ${s.interval_hours} h · last run ${s.last_run ? new Date(s.last_run).toLocaleString() : "never"}`}</span><br>${s.last_status ? `<span class="chip ${/^OK/.test(s.last_status) ? "g" : /^Error/.test(s.last_status) ? "o" : ""}">${esc(s.last_status)}</span>` : ""}${s.running ? ' <span class="chip">running…</span>' : ""}</div>
+    <span class="muted">${s.total} items${s.kind === "manual" ? "" : ` · every ${s.interval_hours} h · last run ${s.last_run ? new Date(s.last_run).toLocaleString() : "never"}`}</span><br>${s.last_status ? `<span class="chip ${/^OK/.test(s.last_status) ? "g" : /^Error/.test(s.last_status) ? "l" : ""}">${esc(s.last_status)}</span>` : ""}${s.running ? ' <span class="chip">running…</span>' : ""}</div>
     ${m ? `<label><input type="checkbox" data-en="${s.id}" ${s.enabled ? "checked" : ""}> on</label>${s.kind !== "manual" ? `<button data-run="${s.id}">Refresh now</button>` : ""}<button class="danger" data-ds="${s.id}">Remove</button>` : ""}</div>`).join("")}</div>
   ${m ? `<div class="box form"><h3>Add a site</h3><input id="sn" placeholder="Name, e.g. Georgian state tenders">
     <select id="sk"><option value="generic">Any page with a list of links (generic)</option><option value="een">EEN search page</option></select>
