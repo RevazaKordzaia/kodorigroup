@@ -84,6 +84,8 @@ async function migrate() {
   ALTER TABLE opportunities ADD COLUMN IF NOT EXISTS deal_currency text;
   ALTER TABLE users ADD COLUMN IF NOT EXISTS pages text[];
   CREATE TABLE IF NOT EXISTS venues (id serial PRIMARY KEY, name text NOT NULL, district text, address text, contact text, phone text, product text, stage text NOT NULL DEFAULT 'to visit', next_date date, notes text, created_at timestamptz DEFAULT now());
+  ALTER TABLE venues ADD COLUMN IF NOT EXISTS kind text NOT NULL DEFAULT 'bar';
+  CREATE TABLE IF NOT EXISTS harale_items (id serial PRIMARY KEY, tab text NOT NULL, title text, body text, status text, on_date date, cost numeric, place text, result text, link text, user_id int REFERENCES users(id) ON DELETE SET NULL, created_at timestamptz DEFAULT now());
   `);
 }
 
@@ -493,7 +495,7 @@ const CARD_OF = {
 const blocked = (res) => res.status(403).json({ error: "You don't have permission for this" });
 for (const [root, sql] of Object.entries(CARD_OF)) api.use(`/${root}/:id`, (req, res, next) =>
   seesCard(req, sql, parseInt(req.params.id, 10) || 0).then((ok) => (ok ? next() : blocked(res))).catch(next));
-api.use("/venues", (req, res, next) => (has(req, "harale") ? next() : blocked(res)));
+api.use(["/venues", "/harale"], (req, res, next) => (has(req, "harale") ? next() : blocked(res)));
 for (const [root, page] of [["companies", "people"], ["contacts", "people"], ["sources", "integrations"]]) api.use(`/${root}`, (req, res, next) =>
   has(req, page) ? next() : req.method === "GET" ? res.json([]) : blocked(res));
 
@@ -534,6 +536,7 @@ function venueFields(b) {
   const out = {};
   for (const k of VENUE_TEXT) if (b[k] !== undefined) out[k] = String(b[k] ?? "").trim().slice(0, k === "notes" ? 4000 : 200);
   if (STAGES.includes(b.stage)) out.stage = b.stage;
+  if (["factory", "shop", "bar", "restaurant", "other"].includes(b.kind)) out.kind = b.kind;
   if (b.next_date !== undefined) out.next_date = dateOrNull(b.next_date);
   return out;
 }
@@ -560,6 +563,51 @@ api.get("/venues/:id/calendar.ics", wrap(async (req, res) => {
   res.send(["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//KODORIGROUP//CRM//EN", "BEGIN:VEVENT", `UID:venue-${v.id}-${day}@kodorigroup`, `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g, "")}`,
     `DTSTART;VALUE=DATE:${day}`, `SUMMARY:${ics("Harale: contact " + v.name)}`, `LOCATION:${ics(v.address)}`, `DESCRIPTION:${ics(v.phone)}`,
     "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Harale", "TRIGGER:PT9H", "END:VALARM", "END:VEVENT", "END:VCALENDAR", ""].join("\r\n"));
+}));
+
+/* Harale: strategy, marketing, ads, needs, costs, vision and updates */
+const HA_TABS = { strategy: ["idea", "doing", "done"], marketing: ["idea", "planned", "done"], ads: ["planned", "running", "finished"], needs: ["needed", "ordered", "have it"], costs: ["planned", "paid"], vision: ["idea", "goal", "reached"], updates: [] };
+function itemFields(b, tab) {
+  const out = {};
+  for (const k of ["title", "body", "place", "result"]) if (b[k] !== undefined) out[k] = String(b[k] ?? "").trim().slice(0, k === "title" || k === "place" ? 200 : 4000);
+  if (HA_TABS[tab].includes(b.status)) out.status = b.status;
+  if (b.on_date !== undefined) out.on_date = dateOrNull(b.on_date);
+  if (b.cost !== undefined) { const v = b.cost === "" || b.cost === null ? null : Number(b.cost); if (v !== null && !(v >= 0 && v < 1e12)) return { error: "Enter the amount as a number" }; out.cost = v; }
+  if (b.link !== undefined) { const u = safeUrl(b.link && !/^[a-z][a-z0-9+.-]*:/i.test(b.link) ? "https://" + b.link : b.link); if (u === null) return { error: "The link must start with http:// or https://" }; out.link = u; }
+  return out;
+}
+const ownItem = (req, x) => RANK[req.user.role] >= RANK.manager || (RANK[req.user.role] >= RANK.member && x.user_id === req.user.id);
+api.get("/harale/items", wrap(async (req, res) => {
+  const tab = String(req.query.tab || "");
+  if (!Object.hasOwn(HA_TABS, tab)) return res.status(400).json({ error: "bad tab" });
+  const rows = (await q(`SELECT h.id, h.title, h.body, h.status, h.on_date::text AS on_date, h.cost::float AS cost, h.place, h.result, h.link, h.user_id, h.created_at,
+    COALESCE(NULLIF(u.name,''), split_part(u.email,'@',1)) AS author FROM harale_items h LEFT JOIN users u ON u.id=h.user_id WHERE h.tab=$1
+    ORDER BY ${tab === "updates" ? "h.id DESC" : "h.on_date NULLS LAST, h.id DESC"}`, [tab])).rows;
+  res.json(rows.map((x) => ({ ...x, can_delete: ownItem(req, x) })));
+}));
+api.post("/harale/items", wrap(async (req, res) => {
+  const b = req.body || {}, tab = String(b.tab || "");
+  if (!Object.hasOwn(HA_TABS, tab)) return res.status(400).json({ error: "bad tab" });
+  const f = itemFields(b, tab); if (f.error) return res.status(400).json(f);
+  if (tab === "updates" ? !f.body : !f.title) return res.status(400).json({ error: "title required" });
+  if (!f.status && HA_TABS[tab][0]) f.status = HA_TABS[tab][0];
+  Object.assign(f, { tab, user_id: req.user.id });
+  const k = Object.keys(f);
+  res.json((await q(`INSERT INTO harale_items (${k.join(",")}) VALUES (${k.map((_, i) => "$" + (i + 1))}) RETURNING id`, Object.values(f))).rows[0]);
+}));
+api.patch("/harale/items/:id", wrap(async (req, res) => {
+  const x = (await q("SELECT tab FROM harale_items WHERE id=$1", [+req.params.id])).rows[0];
+  if (!x) return res.status(404).json({ error: "not found" });
+  const f = itemFields(req.body || {}, x.tab); if (f.error) return res.status(400).json(f);
+  if (f.title === "") return res.status(400).json({ error: "title required" });
+  const k = Object.keys(f);
+  if (k.length) await q(`UPDATE harale_items SET ${k.map((c, i) => `${c}=$${i + 1}`)} WHERE id=$${k.length + 1}`, [...Object.values(f), +req.params.id]);
+  res.json({ ok: true });
+}));
+api.delete("/harale/items/:id", wrap(async (req, res) => {
+  const x = (await q("SELECT user_id FROM harale_items WHERE id=$1", [+req.params.id])).rows[0];
+  if (x && !ownItem(req, x)) return res.status(403).json({ error: "You don't have permission for this" });
+  await q("DELETE FROM harale_items WHERE id=$1", [+req.params.id]); res.json({ ok: true });
 }));
 
 /* points behind a score. Exact when they add up; otherwise only what helps or hurts is shown, never invented numbers. */
