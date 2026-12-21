@@ -445,7 +445,7 @@ api.get("/team", wrap(async (req, res) => res.json((await q(`SELECT u.id, COALES
 api.get("/opportunities", wrap(async (req, res) => {
   const r = await q(`SELECT o.id,o.ref,o.title,o.country,o.type,o.posted::text AS posted,o.url,o.score,o.status,o.company_id,o.first_seen,
     o.section,o.sector,o.deal_type,o.summary,o.funder,
-    COALESCE(o.country = 'Georgia' OR o.url LIKE 'https://ideas.dk.ge/%'
+    COALESCE(o.country = 'Georgia' OR o.url LIKE 'https://ideas.dk.ge/%' OR (s.kind = 'een' AND s.url LIKE '%tc%3A3150%')
       OR concat_ws(' ', o.title, o.summary, o.details->>'Targeted Countries') ~* '\\mgeorgia(n)?\\M|საქართველო|ქართულ', false) AS georgia,o.amount,o.deadline::text AS deadline,o.owner_id,
     COALESCE(NULLIF(u.name,''), split_part(u.email,'@',1)) AS owner, s.id AS source_id, s.name AS source, c.name AS company,
     (SELECT count(*) FROM tasks t WHERE t.opportunity_id=o.id AND NOT t.done)::int AS open_tasks,
