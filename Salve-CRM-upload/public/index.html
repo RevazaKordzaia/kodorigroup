@@ -407,24 +407,20 @@ const opts = (list, val) => list.map(([v, n]) => `<option value="${esc(v)}" ${v 
 function viewHarale() {
   const d = HA[lang] || HA.en, cur = state.haTab || "where";
   $("#main").innerHTML = `<div translate="no"><h2>Harale</h2><p class="muted">${d.intro}</p>
-    <div class="subtabs">${Object.entries(d.tabs).map(([k, n]) => `<button data-ha="${k}" class="${cur === k ? "on" : ""}">${n}</button>`).join("")}</div><div id="ha">…</div>${can("owner") ? linkBox() : ""}</div>`;
-  if (can("owner")) linkWire();
+    <div class="subtabs">${[...Object.entries(d.tabs), ...(can("owner") ? [["api", "API"]] : [])].map(([k, n]) => `<button data-ha="${k}" class="${cur === k ? "on" : ""}">${n}</button>`).join("")}</div><div id="ha">…</div></div>`;
   $$("[data-ha]").forEach((b) => (b.onclick = () => { state.haTab = b.dataset.ha; viewHarale(); }));
-  (cur === "where" ? haWhere : haItems)(d, cur);
+  (cur === "api" && can("owner") ? haApi : cur === "where" ? haWhere : haItems)(d, cur);
 }
 /* the private data link: it adds and changes Harale data, never the page itself */
 const LINK_TEXT = {
   en: { title: "API link for Claude", about: "Claude or a script can use this private link to add and change the data on this page. It cannot delete, change how the page looks or open other pages. Anyone who has the link can use it, so do not share it.", make: "Make new link", off: "Turn link off", copy: "Copy link", once: "Copy it now. It is shown only once. A new link turns the old one off.", on: "Link is on. Made:", none: "Link is off." },
   ka: { title: "API ბმული Claude-სთვის", about: "Claude ან სკრიპტი ამ პირადი ბმულით ამატებს და ცვლის ამ გვერდის მონაცემებს. წაშლა, გვერდის იერსახის შეცვლა და სხვა გვერდების გახსნა არ შეუძლია. ბმულის მფლობელს შეუძლია მისი გამოყენება, ამიტომ არავის გაუზიაროთ.", make: "ახალი ბმულის შექმნა", off: "ბმულის გათიშვა", copy: "ბმულის კოპირება", once: "დააკოპირეთ ახლავე. მხოლოდ ერთხელ ჩანს. ახალი ბმული ძველს თიშავს.", on: "ბმული ჩართულია. შეიქმნა:", none: "ბმული გათიშულია." },
 };
-function linkBox() {
+function haApi() {
   const l = LINK_TEXT[lang] || LINK_TEXT.en;
-  return `<details class="box form" style="margin-top:14px" id="lbox"><summary><b>${l.title}</b></summary><p class="muted">${l.about}</p><div id="ls" class="muted"></div><div class="bar" style="margin:0"><button class="primary" id="lmake">${l.make}</button><button class="danger" id="loff">${l.off}</button></div><div id="lurl" style="overflow-wrap:anywhere"></div></details>`;
-}
-function linkWire() {
-  const l = LINK_TEXT[lang] || LINK_TEXT.en;
+  $("#ha").innerHTML = `<div class="box form"><h3>${l.title}</h3><p class="muted">${l.about}</p><div id="ls" class="muted"></div><div class="bar" style="margin:0"><button class="primary" id="lmake">${l.make}</button><button class="danger" id="loff">${l.off}</button></div><div id="lurl" style="overflow-wrap:anywhere"></div></div>`;
   const show = () => api("/admin/link").then((r) => { if ($("#ls")) $("#ls").textContent = r.on ? `${l.on} ${r.made}` : l.none; }).catch(() => {});
-  $("#lbox").ontoggle = (e) => { if (e.target.open) show(); };
+  show();
   $("#lmake").onclick = async () => { try { const r = await api("/admin/link", { method: "POST", json: {} }); $("#lurl").innerHTML = `<input id="lval" readonly style="width:100%" value="${location.origin}${r.path}"><button id="lcopy">${l.copy}</button><p class="muted">${l.once}</p>`;
     $("#lcopy").onclick = () => { $("#lval").select(); navigator.clipboard?.writeText($("#lval").value); }; show(); } catch (e) { $("#lurl").textContent = e.message; } };
   $("#loff").onclick = async () => { await api("/admin/link", { method: "DELETE" }); $("#lurl").textContent = ""; show(); };
