@@ -53,7 +53,7 @@
   .foot span { flex:1; }
   .board { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(260px,1fr); gap:14px; overflow-x:auto; align-items:start; padding:4px 8px 14px 2px; }
   .colm { border:3px solid var(--line); border-radius:18px; padding:10px; display:flex; flex-direction:column; gap:12px; min-height:140px; }
-  .colm h3 { margin:0; text-transform:uppercase; font-size:13px; display:flex; justify-content:space-between; }
+  .colm h3 { margin:0; text-transform:uppercase; } :lang(ka) .colm h3 { text-transform:none; font-size:13px; display:flex; justify-content:space-between; }
   .wrap { overflow:auto; max-height:72vh; padding:0; }
   table { border-collapse:collapse; width:100%; }
   th, td { text-align:left; padding:8px 12px; border-bottom:2px solid #2c2c2c; vertical-align:top; }
@@ -80,6 +80,38 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const link = (u) => (/^https?:\/\//i.test(u || "") ? u : "");
+const KA = {"News": "სიახლეები", "Needs (buyers)": "მოთხოვნები (მყიდველები)", "Offers & franchises": "შეთავაზებები და ფრანჩაიზები", "Grants": "გრანტები", "My pipeline": "ჩემი სამუშაოები", "All opportunities": "ყველა შესაძლებლობა", "Tasks": "დავალებები", "Companies & contacts": "კომპანიები და კონტაქტები", "Companies": "კომპანიები", "Contacts": "კონტაქტები", "Team": "გუნდი", "Integrations": "ინტეგრაციები", "Admin": "ადმინისტრირება", "Sign out": "გასვლა", "Sign in": "შესვლა", "Email": "ელფოსტა", "Password": "პაროლი", "You're invited. Choose your name and a password of at least 10 characters.": "თქვენ მოწვეული ხართ. შეიყვანეთ სახელი და მინიმუმ 10-სიმბოლოიანი პაროლი.", "Your name": "თქვენი სახელი", "New password": "ახალი პაროლი", "Create my account": "ანგარიშის შექმნა", "easy wins": "მარტივი შესაძლებლობა", "new in the last 14 days": "ახალი ბოლო 14 დღეში", "good cards nobody has taken": "კარგი ბარათი, რომელიც არავის აუღია", "cards on your page": "ბარათი თქვენს გვერდზე", "Higher score = easier to start.": "მაღალი ქულა = უფრო მარტივი დასაწყებად.", "65+ very easy": "65+ ძალიან მარტივი", "50–64 doable": "50–64 შესაძლებელი", "under 50 low chance": "50-ზე ნაკლები: დაბალი შანსი", "very easy": "ძალიან მარტივი", "doable": "შესაძლებელი", "low chance": "დაბალი შანსი", "not scored": "შეუფასებელი", "Easy win": "მარტივი", "New": "ახალი", "Probably closed": "სავარაუდოდ დახურულია", "Needs a lab": "სჭირდება ლაბორატორია", "Local": "ადგილობრივი", "Nobody on it": "არავის აუღია", "Take it": "ავიღებ", "Search": "ძებნა", "Best score": "საუკეთესო ქულა", "Newest": "უახლესი", "Oldest": "უძველესი", "Most comments": "ყველაზე კომენტირებული", "Title A to Z": "სათაური ა–ჰ", "Sort": "დალაგება", "All sources": "ყველა წყარო", "All countries": "ყველა ქვეყანა", "All types": "ყველა ტიპი", "All sectors": "ყველა სექტორი", "All deal types": "ყველა გარიგება", "Any status": "ნებისმიერი სტატუსი", "Any owner": "ნებისმიერი პასუხისმგებელი", "Nobody": "არავინ", "Any score": "ნებისმიერი ქულა", "Score 40+": "ქულა 40+", "Score 50+": "ქულა 50+", "Score 65+": "ქულა 65+", "Any date": "ნებისმიერი თარიღი", "Last 7 days": "ბოლო 7 დღე", "Last 30 days": "ბოლო 30 დღე", "Last 90 days": "ბოლო 90 დღე", "has open tasks": "აქვს ღია დავალებები", "Clear": "გასუფთავება", "+ Add card": "+ ბარათის დამატება", "Show more": "მეტის ნახვა", "Nothing here yet.": "აქ ჯერ არაფერია.", "new": "ახალი", "interested": "დაინტერესებული", "contacted": "დაკავშირებული", "negotiating": "მოლაპარაკება", "won": "მოგებული", "lost": "წაგებული", "ignored": "უგულებელყოფილი", "Business": "ბიზნესი", "Research": "კვლევა", "Technology": "ტექნოლოგია", "Franchise": "ფრანჩაიზა", "Investment": "ინვესტიცია", "Supply": "მიწოდება", "Distribution": "დისტრიბუცია", "Agency": "სააგენტო", "Partnership": "პარტნიორობა", "Grant": "გრანტი", "Press \"Take it\" on a card in News to add it here.": "დააჭირეთ „ავიღებ“-ს სიახლეების ბარათზე, რომ აქ დაემატოს.", "Score": "ქულა", "Page": "გვერდი", "Status": "სტატუსი", "Owner": "პასუხისმგებელი", "Country": "ქვეყანა", "Title": "სათაური", "Posted": "თარიღი", "Company": "კომპანია", "Contact": "კონტაქტი", "Funder": "დამფინანსებელი", "Amount": "თანხა", "Deadline": "ბოლო ვადა", "Close": "დახურვა", "Country not stated": "ქვეყანა მითითებული არ არის", "Funder not set": "დამფინანსებელი მითითებული არ არის", "Open original listing ↗": "ორიგინალი განცხადება ↗", "Why this score": "რატომ ეს ქულა", "How to succeed": "როგორ მივაღწიოთ წარმატებას", "Plan and tasks": "გეგმა და დავალებები", "Create the step by step plan": "ნაბიჯ-ნაბიჯ გეგმის შექმნა", "New task": "ახალი დავალება", "Add": "დამატება", "Comment": "კომენტარი", "Write a comment": "დაწერეთ კომენტარი", "Earlier note": "ძველი ჩანაწერი", "Documents": "დოკუმენტები", "None": "არ არის", "up to 15 MB": "15 MB-მდე", "Delete card": "ბარათის წაშლა", "Loading…": "იტვირთება…", "Add card": "ბარათის დამატება", "Link (optional)": "ბმული (არასავალდებულო)", "Grant funder (grants only)": "გრანტის დამფინანსებელი (მხოლოდ გრანტებზე)", "Grant amount (grants only)": "გრანტის თანხა (მხოლოდ გრანტებზე)", "Grant deadline": "გრანტის ბოლო ვადა", "Cancel": "გაუქმება", "Save": "შენახვა", "only my tasks": "მხოლოდ ჩემი დავალებები", "No tasks": "დავალებები არ არის", "Company name": "კომპანიის სახელი", "Website": "ვებსაიტი", "Add company": "კომპანიის დამატება", "Name": "სახელი", "Phone": "ტელეფონი", "Role": "თანამდებობა", "Add contact": "კონტაქტის დამატება", "site": "საიტი", "New account": "ახალი ანგარიში", "First password (10+ characters)": "პირველი პაროლი (10+ სიმბოლო)", "Create account": "ანგარიშის შექმნა", "Invite by link": "მოწვევა ბმულით", "Make invite link": "მოსაწვევი ბმულის შექმნა", "The link works once, for 7 days. Send it privately; the person chooses their own password.": "ბმული მუშაობს ერთხელ, 7 დღის განმავლობაში. გაუგზავნეთ პირადად; პაროლს თავად აირჩევს.", "Viewer: read only. Member: add and edit cards, comments, tasks and documents. Manager: also delete and manage sources. Owner: everything, including accounts.": "viewer: მხოლოდ ნახვა. member: ბარათების, კომენტარების, დავალებების და დოკუმენტების დამატება და რედაქტირება. manager: ასევე წაშლა და წყაროების მართვა. owner: ყველაფერი, ანგარიშების ჩათვლით.", "viewer": "მნახველი", "member": "წევრი", "manager": "მენეჯერი", "owner": "მფლობელი", "Set new password": "ახალი პაროლის დაყენება", "10+ characters": "10+ სიმბოლო", "Remove": "წაშლა", "Sources": "წყაროები", "Sources refresh on their schedule. Your comments and changes are not overwritten.": "წყაროები ავტომატურად ახლდება. თქვენი კომენტარები და ცვლილებები არ იშლება.", "running…": "მიმდინარეობს…", "on": "ჩართული", "Refresh now": "ახლავე განახლება", "Started…": "დაიწყო…", "Add a site": "საიტის დამატება", "Name, e.g. Georgian state tenders": "სახელი, მაგ. სახელმწიფო ტენდერები", "Any page with a list of links (generic)": "ნებისმიერი გვერდი ბმულების სიით", "EEN search page": "EEN ძებნის გვერდი", "Page address (https://...)": "გვერდის მისამართი (https://...)", "Items go to Needs (buyers)": "ჩანაწერები გადავა: მოთხოვნები", "Items go to Offers & franchises": "ჩანაწერები გადავა: შეთავაზებები", "Items go to Grants": "ჩანაწერები გადავა: გრანტები", "Refresh every": "განახლება ყოველ", "hours": "საათში", "Add source": "წყაროს დამატება", "The generic reader is rough: it takes every link that looks like a title.": "ზოგადი წამკითხველი მარტივია: იღებს ყველა ბმულს, რომელიც სათაურს ჰგავს.", "Answer fast: fresh requests get the most attention.": "უპასუხეთ სწრაფად: ახალ მოთხოვნებს ყველაზე მეტი ყურადღება ექცევა.", "Say honestly what you can supply today, and offer a small trial first.": "გულწრფელად თქვით, რისი მიწოდება შეგიძლიათ დღეს, და ჯერ მცირე საცდელი პარტია შესთავაზეთ.", "Ask for their specification before you promise a price.": "ფასის დაპირებამდე მოითხოვეთ მათი სპეციფიკაცია.", "Ask for every fee in writing before you pay anything.": "გადახდამდე ყველა საკომისიო წერილობით მოითხოვეთ.", "Check demand in your own market first.": "ჯერ შეამოწმეთ მოთხოვნა თქვენს ბაზარზე.", "Speak to someone who already works with them.": "ესაუბრეთ მას, ვინც უკვე მუშაობს მათთან.", "Check the deadline and who can apply before writing.": "წერის დაწყებამდე შეამოწმეთ ვადა და ვის შეუძლია განაცხადის შეტანა.", "Follow their template and budget rules exactly.": "ზუსტად დაიცავით მათი ფორმა და ბიუჯეტის წესები.", "Submit a few days early.": "განაცხადი რამდენიმე დღით ადრე გაგზავნეთ.", "Read the whole listing and note what they ask for": "წაიკითხეთ განცხადება და ჩაინიშნეთ, რას ითხოვენ", "Check you can supply it: source, quantity, price": "შეამოწმეთ, შეძლებთ თუ არა მიწოდებას: წყარო, რაოდენობა, ფასი", "Find 2 or 3 possible suppliers and ask for quotes": "იპოვეთ 2–3 მომწოდებელი და მოითხოვეთ ფასები", "Write a short company introduction": "დაწერეთ კომპანიის მოკლე წარდგენა", "Send your expression of interest": "გაგზავნეთ ინტერესის გამოხატვა", "Follow up if there is no answer": "პასუხის არქონისას შეახსენეთ", "Agree a sample or trial order": "შეთანხმდით ნიმუშზე ან საცდელ შეკვეთაზე", "Agree terms and sign the contract (ask a lawyer)": "შეათანხმეთ პირობები და ხელი მოაწერეთ კონტრაქტს (ჰკითხეთ იურისტს)", "Deliver, get paid, and ask for a repeat order": "მიაწოდეთ, მიიღეთ თანხა და სთხოვეთ განმეორებითი შეკვეთა", "Read the offer and note what is included": "წაიკითხეთ შეთავაზება და ჩაინიშნეთ, რას მოიცავს", "Ask for all fees, royalties and the minimum investment": "მოითხოვეთ ყველა გადასახადი, როიალტი და მინიმალური ინვესტიცია", "Check demand and competitors in your market": "შეამოწმეთ მოთხოვნა და კონკურენტები თქვენს ბაზარზე", "Talk to an existing partner or franchisee": "ესაუბრეთ მოქმედ პარტნიორს ან ფრანჩაიზის მფლობელს", "Work out costs, income and break-even": "გამოთვალეთ ხარჯები, შემოსავალი და წერტილი, საიდანაც მოგება იწყება", "Have a lawyer review the contract": "კონტრაქტი იურისტს შეამოწმებინეთ", "Decide: sign or walk away": "გადაწყვიტეთ: ხელი მოაწეროთ თუ უარი თქვათ", "Read the rules and find the deadline": "წაიკითხეთ წესები და იპოვეთ ბოლო ვადა", "Check that your company is eligible": "შეამოწმეთ, აკმაყოფილებს თუ არა კომპანია პირობებს", "List the documents you need": "ჩამოწერეთ საჭირო დოკუმენტები", "Write the project idea and the budget": "აღწერეთ პროექტის იდეა და ბიუჯეტი", "Ask someone to review the draft": "სთხოვეთ ვინმეს მონახაზის გადახედვა", "Submit the application before the deadline": "შეიტანეთ განაცხადი ვადამდე", "Track the answer and note any reporting duties": "თვალი ადევნეთ პასუხს და ჩაინიშნეთ ანგარიშგების ვალდებულებები", "• Grants are not scored automatically. Set the score yourself when you know how well it fits.": "• გრანტები ავტომატურად არ ფასდება. ქულა თავად მიუთითეთ, როცა გეცოდინებათ, რამდენად გერგებათ.", "• This score was set by hand.": "• ეს ქულა ხელით არის მითითებული.", "• Research or technology request: you would need a lab or your own product, so it starts very low.": "• კვლევითი ან ტექნოლოგიური მოთხოვნა: დაგჭირდებათ ლაბორატორია ან საკუთარი პროდუქტი, ამიტომ ქულა ძალიან დაბალია.", "• Estimate for ideas.dk.ge items: requests for a supplier or partner start at 56, offers at 50.": "• ideas.dk.ge-ის შეფასება: მომწოდებლის ან პარტნიორის მოთხოვნა იწყება 56-დან, შეთავაზება 50-დან.", "• Items from the last 14 days get +6. Closed ones drop to 15.": "• ბოლო 14 დღის ჩანაწერებს ემატება +6. დახურულები ეცემა 15-მდე.", "• Rule of thumb from the title and date, for someone starting with no product of their own.": "• მიახლოებითი შეფასება სათაურისა და თარიღის მიხედვით, მათთვის, ვისაც საკუთარი პროდუქტი არ აქვს.", "• Trading roles (distributor, agent, supplier) score higher; factory work, certificates and machines score lower.": "• სავაჭრო როლები (დისტრიბუტორი, აგენტი, მომწოდებელი) მეტ ქულას იღებს; წარმოება, სერტიფიკატები და დანადგარები ნაკლებს.", "• Fresh listings score higher; old ones lose points.": "• ახალი განცხადებები მეტ ქულას იღებს; ძველები კარგავს.", "Wrong email or password": "ელფოსტა ან პაროლი არასწორია", "Too many attempts. Try again in 15 minutes.": "ძალიან ბევრი მცდელობაა. სცადეთ 15 წუთში.", "You don't have permission for this": "ამის უფლება არ გაქვთ", "A teammate already has this card": "ეს ბარათი უკვე თანაგუნდელს აქვს აღებული", "Password needs at least 10 characters": "პაროლი მინიმუმ 10 სიმბოლო უნდა იყოს", "That email already has an account": "ამ ელფოსტაზე ანგარიში უკვე არსებობს", "valid email and role required": "მიუთითეთ სწორი ელფოსტა და როლი", "This invite link is used or expired": "მოსაწვევი ბმული გამოყენებულია ან ვადაგასულია", "This card already has a plan": "ამ ბარათს გეგმა უკვე აქვს", "You can only delete your own comments": "შეგიძლიათ წაშალოთ მხოლოდ საკუთარი კომენტარი", "The link must start with http:// or https://": "ბმული უნდა იწყებოდეს http:// ან https://-ით", "File too large": "ფაილი ძალიან დიდია", "Something went wrong": "რაღაც შეცდომა მოხდა", "Delete this comment?": "წაიშალოს კომენტარი?", "Delete this document?": "წაიშალოს დოკუმენტი?", "Delete this card with its comments and tasks?": "წაიშალოს ბარათი კომენტარებთან და დავალებებთან ერთად?", "Delete company?": "წაიშალოს კომპანია?", "Delete contact?": "წაიშალოს კონტაქტი?", "Password changed. That person is signed out.": "პაროლი შეიცვალა. მომხმარებელი სისტემიდან გამოვიდა.", "Remove this account?": "წაიშალოს ანგარიში?", "Remove this source? Its cards stay.": "წაიშალოს წყარო? ბარათები დარჩება.", "Poland": "პოლონეთი", "Finland": "ფინეთი", "France": "საფრანგეთი", "Germany": "გერმანია", "Italy": "იტალია", "Spain": "ესპანეთი", "Sweden": "შვედეთი", "Türkiye": "თურქეთი", "Lithuania": "ლიტვა", "Slovakia": "სლოვაკეთი", "Netherlands": "ნიდერლანდები", "Hungary": "უნგრეთი", "Georgia": "საქართველო", "United Kingdom": "დიდი ბრიტანეთი", "United States": "აშშ", "Austria": "ავსტრია", "Belgium": "ბელგია", "Bulgaria": "ბულგარეთი", "Czechia": "ჩეხეთი", "Denmark": "დანია", "Estonia": "ესტონეთი", "Greece": "საბერძნეთი", "Latvia": "ლატვია", "Portugal": "პორტუგალია", "Romania": "რუმინეთი", "Serbia": "სერბეთი", "Slovenia": "სლოვენია", "Switzerland": "შვეიცარია", "Ukraine": "უკრაინა"};
+let lang = "en"; try { lang = localStorage.getItem("lang") === "ka" ? "ka" : "en"; } catch {}
+const t = (s) => (lang === "ka" && Object.hasOwn(KA, s) ? KA[s] : s);
+const RULES = [
+  [/^(\d+) cards$/, (m) => `${m[1]} ბარათი`], [/^(\d+) of (\d+)$/, (m) => `${m[1]} / ${m[2]}`],
+  [/^Comments \((\d+)\)$/, (m) => `კომენტარები (${m[1]})`], [/^(\d+) comment\(s\) ·$/, (m) => `${m[1]} კომენტარი ·`],
+  [/^(\d+) card\(s\) · (\d+) won$/, (m) => `${m[1]} ბარათი · ${m[2]} მოგებული`],
+  [/^(\d+) items(?: · every (\d+) h · last run (.*))?$/, (m) => `${m[1]} ჩანაწერი` + (m[2] ? ` · ყოველ ${m[2]} სთ · ბოლო განახლება ${t(m[3] === "never" ? "არასდროს" : m[3])}` : "")],
+  [/^OK - (\d+) found, (\d+) new$/, (m) => `წარმატებით: ნაპოვნია ${m[1]}, ახალი ${m[2]}`],
+  [/^posted (.*)$/, (m) => `გამოქვეყნდა ${m[1]}`], [/^deadline (.*)$/, (m) => `ბოლო ვადა ${m[1]}`],
+];
+/* cards, dialog headers and footers are built from parts joined with " · " */
+function tr(s) {
+  const x = s.trim(); if (!x || lang !== "ka") return s;
+  const one = (p) => { if (Object.hasOwn(KA, p)) return KA[p]; for (const [re, fn] of RULES) { const m = p.match(re); if (m) return fn(m); }
+    const n = p.match(/^(\d+) open task\(s\)$/); if (n) return `${n[1]} ღია დავალება`; return p; };
+  let out = one(x); if (out === x && x.includes(" · ")) out = x.split(" · ").map(one).join(" · ");
+  return s.replace(x, () => out);
+}
+function translate(node) {
+  if (lang !== "ka") return;
+  if (node.nodeType === 3) { if (!node.parentElement?.closest('[translate="no"],script,style,textarea')) { const v = tr(node.nodeValue); if (v !== node.nodeValue) node.nodeValue = v; } return; }
+  if (node.nodeType !== 1 || node.closest('[translate="no"]')) return;
+  if (node.placeholder) node.placeholder = t(node.placeholder);
+  if (node.matches("input.tx")) node.value = t(node.value);
+  [...node.childNodes].forEach(translate);
+}
+new MutationObserver((list) => list.forEach((m) => m.addedNodes.forEach(translate))).observe(document.body, { childList: true, subtree: true });
+function setLang(v) { lang = v; try { localStorage.setItem("lang", v); } catch {} document.documentElement.lang = v; }
+setLang(lang);
+const langButton = () => `<button type="button" id="lang" translate="no">${lang === "ka" ? "English" : "ქართული"}</button>`;
+function bindLang(redraw) { $("#lang").onclick = () => { setLang(lang === "ka" ? "en" : "ka"); redraw(); }; }
 const STATUSES = ["new", "interested", "contacted", "negotiating", "won", "lost", "ignored"];
 const TYPES = { B: "Business", R: "Research", T: "Technology" };
 const SECTION = { needs: "Needs (buyers)", offers: "Offers & franchises", grants: "Grants" };
@@ -96,7 +128,7 @@ async function api(path, opts = {}) {
   if (!r.ok) throw new Error(d.error || "Error " + r.status);
   return d;
 }
-window.addEventListener("unhandledrejection", (e) => { if (e.reason?.message !== "login") alert(e.reason?.message || "Something went wrong"); });
+window.addEventListener("unhandledrejection", (e) => { if (e.reason?.message !== "login") alert(t(e.reason?.message || "Something went wrong")); });
 const can = (role) => ({ viewer: 0, member: 1, manager: 2, owner: 3 })[state.me.role] >= { member: 1, manager: 2, owner: 3 }[role];
 
 /* ---------- login and invite ---------- */
@@ -108,7 +140,8 @@ function renderLogin(msg = "") {
       <input name="password" type="password" placeholder="New password" autocomplete="new-password" minlength="10" required>`
     : `<input name="email" type="email" placeholder="Email" autocomplete="username" required>
       <input name="password" type="password" placeholder="Password" autocomplete="current-password" required>`}
-    <div class="err" id="le">${esc(msg)}</div><button class="primary">${token ? "Create my account" : "Sign in"}</button></form>`;
+    <div class="err" id="le">${esc(msg)}</div><button class="primary">${token ? "Create my account" : "Sign in"}</button>${langButton()}</form>`;
+  bindLang(() => renderLogin());
   $("#lf").onsubmit = async (e) => {
     e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
     try {
@@ -133,8 +166,9 @@ const reload = async () => { await refreshAll(); shell(); };
 const TABS = () => [["news", "News"], ["needs", "Needs (buyers)"], ["offers", "Offers & franchises"], ["grants", "Grants"], ["mine", "My pipeline"], ["list", "All opportunities"], ["tasks", "Tasks"], ["people", "Companies & contacts"], ["team", "Team"], ["integrations", "Integrations"], ...(can("owner") ? [["admin", "Admin"]] : [])];
 function shell() {
   $("#app").innerHTML = `<div class="shell"><aside><h1>KODORIGROUP</h1><nav>${TABS().map(([k, n]) => `<button data-t="${k}" class="${state.tab === k ? "on" : ""}">${n}</button>`).join("")}</nav>
-    <div class="who"><span class="muted">${esc(state.me.name || state.me.email)} · ${esc(state.me.role)}</span><button id="out">Sign out</button></div></aside><main id="main"></main></div>`;
+    <div class="who"><span class="muted">${esc(state.me.name || state.me.email)} · ${esc(state.me.role)}</span>${langButton()}<button id="out">Sign out</button></div></aside><main id="main"></main></div>`;
   $$("aside nav button").forEach((b) => (b.onclick = () => { state.tab = b.dataset.t; state.shown = 40; state.f = { ...NOFILTER, sort: state.f.sort }; shell(); }));
+  bindLang(shell);
   $("#out").onclick = async () => { await api("/logout", { method: "POST", json: {} }); state.me = null; renderLogin(); };
   ({ news: () => viewCards(null), needs: () => viewCards("needs"), offers: () => viewCards("offers"), grants: () => viewCards("grants"), mine: viewMine, list: viewList, tasks: viewTasks, people: viewPeople, team: viewTeam, integrations: viewIntegrations, admin: viewAdmin })[state.tab]();
 }
@@ -160,10 +194,10 @@ function card(o) {
   return `<div class="card ${c}" data-id="${o.id}">
     <div class="head"><div class="meta"><b>${esc(o.country || "Country not stated")}</b><div class="muted">${esc(o.deal_type || TYPES[o.type] || "")}${o.posted ? " · " + o.posted : ""}</div></div>
       <div class="score">${c === "n" ? "–" : o.score}<small>${word}</small></div></div>
-    <div class="t">${esc(o.title)}</div>
+    <div class="t" translate="no">${esc(o.title)}</div>
     ${o.section === "grants" ? `<div>${esc(o.funder || "Funder not set")} · ${esc(o.amount || "amount not set")} · ${o.deadline ? "deadline " + o.deadline : "no deadline set"}</div>` : ""}
     <div class="chips">${badges(o).map((b) => `<span class="chip">${b}</span>`).join("")}</div>
-    ${o.comments ? `<div class="cm">${o.comments} comment(s) · ${esc((o.last_comment || "").slice(0, 110))}</div>` : ""}
+    ${o.comments ? `<div class="cm">${o.comments} comment(s) · <span translate="no">${esc((o.last_comment || "").slice(0, 110))}</span></div>` : ""}
     <div class="foot"><span class="muted">${o.owner ? "" + esc(o.owner) + " · " + o.status : esc(o.source || "")}${o.open_tasks ? " · " + o.open_tasks + " open task(s)" : ""}</span>
       ${!o.owner_id && can("member") ? `<button data-take="${o.id}">Take it</button>` : ""}</div></div>`;
 }
@@ -240,7 +274,7 @@ function viewMine() {
 function viewList() {
   const draw = () => {
     const rows = filtered(state.opps);
-    $("#main").innerHTML = `<h2>All opportunities</h2>${filterBar(state.opps)}<p class="muted">${rows.length} of ${state.opps.length}</p><div class="box wrap"><table><thead><tr><th>Score</th><th>Page</th><th>Status</th><th>Owner</th><th>Country</th><th>Title</th><th>Posted</th></tr></thead><tbody>${rows.slice(0, 500).map((o) => `<tr class="row" data-id="${o.id}"><td><span class="chip ${level(o)[0]}">${o.score}</span></td><td>${o.section}</td><td>${o.status}</td><td>${esc(o.owner || "")}</td><td>${esc(o.country)}</td><td>${esc(o.title)}</td><td class="muted">${o.posted || ""}</td></tr>`).join("")}</tbody></table></div>`;
+    $("#main").innerHTML = `<h2>All opportunities</h2>${filterBar(state.opps)}<p class="muted">${rows.length} of ${state.opps.length}</p><div class="box wrap"><table><thead><tr><th>Score</th><th>Page</th><th>Status</th><th>Owner</th><th>Country</th><th>Title</th><th>Posted</th></tr></thead><tbody>${rows.slice(0, 500).map((o) => `<tr class="row" data-id="${o.id}"><td><span class="chip ${level(o)[0]}">${o.score}</span></td><td>${SECTION[o.section]}</td><td>${o.status}</td><td translate="no">${esc(o.owner || "")}</td><td>${esc(o.country)}</td><td translate="no">${esc(o.title)}</td><td class="muted">${o.posted || ""}</td></tr>`).join("")}</tbody></table></div>`;
     bindFilters(draw); bindCards();
   };
   draw();
@@ -262,7 +296,7 @@ async function oppDialog(id) {
     const top = $("#dlgBody").scrollTop;
     $("#dlgBody").innerHTML = `
       <div class="sec ${c}"><div class="head"><div class="meta">${esc(o.country || "")} · ${esc(o.deal_type || "")} · ${esc(o.source || "")}</div><div class="score">${c === "n" ? "–" : o.score}<small>${word}</small></div><button id="x">Close</button></div>
-        <h2 style="margin:8px 0">${esc(o.title)}</h2>${o.summary ? `<p>${esc(o.summary)}</p>` : ""}
+        <h2 style="margin:8px 0" translate="no">${esc(o.title)}</h2>${o.summary ? `<p translate="no">${esc(o.summary)}</p>` : ""}
         <div class="muted">${esc([o.sector, o.posted && "posted " + o.posted, o.ref].filter(Boolean).join(" · "))}</div>${link(o.url) ? `<a href="${esc(o.url)}" target="_blank" rel="noopener">Open original listing ↗</a>` : ""}</div>
       <div class="bar"><label>Status ${sel("st", STATUSES.map((s) => [s, s]), o.status)}</label><label>Page ${sel("se", Object.entries(SECTION), o.section)}</label>
         <label>Owner ${sel("ow", state.team.map((u) => [u.id, u.name]), o.owner_id, "Nobody")}</label><label>Score <input id="sc" type="number" min="0" max="100" value="${o.score}" style="width:76px" ${edit}></label>
@@ -273,7 +307,7 @@ async function oppDialog(id) {
       <div class="sec"><h4>Plan and tasks</h4>${o.tasks.some((t) => t.plan) || !can("member") ? "" : '<button class="primary" id="plan">Create the step by step plan</button>'}
         ${o.tasks.map((t) => `<div class="li ${t.done ? "done" : ""}"><input type="checkbox" data-tk="${t.id}" ${t.done ? "checked" : ""} ${edit}><input class="tx" data-tt="${t.id}" value="${esc(t.title)}" style="flex:1;min-width:220px" ${edit}><input type="date" data-td="${t.id}" value="${t.due || ""}" ${edit}>${can("member") ? `<button class="danger" data-dt="${t.id}">✕</button>` : ""}</div>`).join("")}
         ${can("member") ? '<div class="bar" style="margin-top:8px"><input id="tt" placeholder="New task" style="flex:1"><input id="td" type="date"><button id="ta">Add</button></div>' : ""}</div>
-      <div class="sec"><h4>Comments (${o.noteList.length})</h4>${o.noteList.map((n) => `<div class="li"><div style="flex:1"><b>${esc(n.author)}</b> <span class="muted">${new Date(n.created_at).toLocaleString()}</span><div style="white-space:pre-wrap">${esc(n.body)}</div></div>${n.user_id === state.me.id || can("manager") ? `<button class="danger" data-dn="${n.id}">✕</button>` : ""}</div>`).join("")}
+      <div class="sec"><h4>Comments (${o.noteList.length})</h4>${o.noteList.map((n) => `<div class="li"><div style="flex:1"><b>${esc(n.author)}</b> <span class="muted">${new Date(n.created_at).toLocaleString()}</span><div style="white-space:pre-wrap" translate="no">${esc(n.body)}</div></div>${n.user_id === state.me.id || can("manager") ? `<button class="danger" data-dn="${n.id}">✕</button>` : ""}</div>`).join("")}
         ${can("member") ? '<textarea id="nb" placeholder="Write a comment"></textarea><button id="na">Comment</button>' : ""}</div>
       <div class="sec"><h4>Documents</h4>${o.documents.map((d) => `<div class="li"><a href="/api/documents/${d.id}">${esc(d.name)}</a><span class="muted">${Math.round(d.size / 1024)} KB</span>${can("manager") ? `<button class="danger" data-dd="${d.id}">✕</button>` : ""}</div>`).join("") || '<div class="muted">None</div>'}
         ${can("member") ? '<input type="file" id="fu"> <span class="muted">up to 15 MB</span>' : ""}</div>
@@ -299,10 +333,10 @@ async function oppDialog(id) {
     $$("[data-td]").forEach((x) => (x.onchange = () => act("/tasks/" + x.dataset.td, "PATCH", { due: x.value })));
     $$("[data-dt]").forEach((x) => (x.onclick = () => act("/tasks/" + x.dataset.dt, "DELETE")));
     on("#na", "onclick", () => $("#nb").value.trim() && act(`/opportunities/${id}/notes`, "POST", { body: $("#nb").value }));
-    $$("[data-dn]").forEach((x) => (x.onclick = () => confirm("Delete this comment?") && act("/notes/" + x.dataset.dn, "DELETE")));
-    $$("[data-dd]").forEach((x) => (x.onclick = () => confirm("Delete this document?") && act("/documents/" + x.dataset.dd, "DELETE")));
-    on("#fu", "onchange", async (e) => { const f = e.target.files[0]; if (!f) return; if (f.size > 15e6) return alert("File too large"); await api(`/opportunities/${id}/documents?name=${encodeURIComponent(f.name)}`, { method: "POST", raw: f }); draw(); });
-    on("#del", "onclick", async () => { if (confirm("Delete this card with its comments and tasks?")) { await api("/opportunities/" + id, { method: "DELETE" }); await refreshAll(); dlg.close(); } });
+    $$("[data-dn]").forEach((x) => (x.onclick = () => confirm(t("Delete this comment?")) && act("/notes/" + x.dataset.dn, "DELETE")));
+    $$("[data-dd]").forEach((x) => (x.onclick = () => confirm(t("Delete this document?")) && act("/documents/" + x.dataset.dd, "DELETE")));
+    on("#fu", "onchange", async (e) => { const f = e.target.files[0]; if (!f) return; if (f.size > 15e6) return alert(t("File too large")); await api(`/opportunities/${id}/documents?name=${encodeURIComponent(f.name)}`, { method: "POST", raw: f }); draw(); });
+    on("#del", "onclick", async () => { if (confirm(t("Delete this card with its comments and tasks?"))) { await api("/opportunities/" + id, { method: "DELETE" }); await refreshAll(); dlg.close(); } });
   };
   dlg.onclose = () => { if (state.me) { const y = window.scrollY; shell(); window.scrollTo(0, y); } };
   $("#dlgBody").innerHTML = "Loading…"; dlg.showModal(); await draw();
@@ -347,8 +381,8 @@ function viewPeople() {
     $("#cadd").onclick = async () => { if (!$("#cn").value.trim()) return; await api("/companies", { method: "POST", json: { name: $("#cn").value, country: $("#cc").value, website: $("#cw").value } }); reload(); };
     $("#kadd").onclick = async () => { if (!$("#kn").value.trim()) return; await api("/contacts", { method: "POST", json: { name: $("#kn").value, email: $("#ke").value, phone: $("#kp").value, role: $("#kr").value, company_id: $("#kc").value || null } }); reload(); };
   }
-  $$("[data-dc]").forEach((b) => (b.onclick = async () => { if (confirm("Delete company?")) { await api("/companies/" + b.dataset.dc, { method: "DELETE" }); reload(); } }));
-  $$("[data-dk]").forEach((b) => (b.onclick = async () => { if (confirm("Delete contact?")) { await api("/contacts/" + b.dataset.dk, { method: "DELETE" }); reload(); } }));
+  $$("[data-dc]").forEach((b) => (b.onclick = async () => { if (confirm(t("Delete company?"))) { await api("/companies/" + b.dataset.dc, { method: "DELETE" }); reload(); } }));
+  $$("[data-dk]").forEach((b) => (b.onclick = async () => { if (confirm(t("Delete contact?"))) { await api("/contacts/" + b.dataset.dk, { method: "DELETE" }); reload(); } }));
 }
 
 /* ---------- team and admin ---------- */
@@ -358,7 +392,7 @@ function viewTeam() {
   $$("[data-op]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); oppDialog(+a.dataset.op); }));
 }
 function viewAdmin() {
-  const roles = (v) => ["viewer", "member", "manager"].map((r) => `<option ${r === v ? "selected" : ""}>${r}</option>`).join("");
+  const roles = (v) => ["viewer", "member", "manager"].map((r) => `<option value="${r}" ${r === v ? "selected" : ""}>${r}</option>`).join("");
   $("#main").innerHTML = `<h2>Admin</h2><div class="grid2">
     <div class="box form"><h3>New account</h3><input id="un" placeholder="Name"><input id="ue" type="email" placeholder="Email"><input id="up" type="password" autocomplete="new-password" placeholder="First password (10+ characters)"><select id="ur">${roles("member")}</select><button class="primary" id="uadd">Create account</button><div class="err" id="um"></div></div>
     <div class="box form"><h3>Invite by link</h3><input id="ie" type="email" placeholder="Email"><select id="ir">${roles("member")}</select><button class="primary" id="iadd">Make invite link</button><div id="il" style="overflow-wrap:anywhere"></div>
@@ -370,9 +404,9 @@ function viewAdmin() {
   $$("[data-role]").forEach((s) => (s.onchange = async () => { await api("/admin/users/" + s.dataset.role, { method: "PATCH", json: { role: s.value } }); reload(); }));
   $$("[data-pw]").forEach((b) => (b.onclick = () => {
     const box = document.createElement("span"); box.innerHTML = '<input type="password" autocomplete="new-password" placeholder="10+ characters"> <button>Save</button>';
-    b.replaceWith(box); box.lastChild.onclick = async () => { await api("/admin/users/" + b.dataset.pw, { method: "PATCH", json: { password: box.firstChild.value } }); alert("Password changed. That person is signed out."); reload(); };
+    b.replaceWith(box); box.lastChild.onclick = async () => { await api("/admin/users/" + b.dataset.pw, { method: "PATCH", json: { password: box.firstChild.value } }); alert(t("Password changed. That person is signed out.")); reload(); };
   }));
-  $$("[data-du]").forEach((b) => (b.onclick = async () => { if (confirm("Remove this account?")) { await api("/admin/users/" + b.dataset.du, { method: "DELETE" }); reload(); } }));
+  $$("[data-du]").forEach((b) => (b.onclick = async () => { if (confirm(t("Remove this account?"))) { await api("/admin/users/" + b.dataset.du, { method: "DELETE" }); reload(); } }));
 }
 
 /* ---------- integrations ---------- */
@@ -391,7 +425,7 @@ function viewIntegrations() {
   if (m) $("#sadd").onclick = async () => { try { await api("/sources", { method: "POST", json: { name: $("#sn").value, kind: $("#sk").value, url: $("#su").value, interval_hours: $("#si").value, section: $("#ss").value } }); reload(); } catch (e) { $("#se2").textContent = e.message; } };
   $$("[data-en]").forEach((c) => (c.onchange = async () => { await api("/sources/" + c.dataset.en, { method: "PATCH", json: { enabled: c.checked } }); }));
   $$("[data-run]").forEach((b) => (b.onclick = async () => { await api(`/sources/${b.dataset.run}/run`, { method: "POST", json: {} }); b.textContent = "Started…"; setTimeout(() => state.tab === "integrations" && reload(), 15000); }));
-  $$("[data-ds]").forEach((b) => (b.onclick = async () => { if (confirm("Remove this source? Its cards stay.")) { await api("/sources/" + b.dataset.ds, { method: "DELETE" }); reload(); } }));
+  $$("[data-ds]").forEach((b) => (b.onclick = async () => { if (confirm(t("Remove this source? Its cards stay."))) { await api("/sources/" + b.dataset.ds, { method: "DELETE" }); reload(); } }));
 }
 
 start();
