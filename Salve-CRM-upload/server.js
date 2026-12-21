@@ -447,7 +447,7 @@ app.use((req, res, next) => {
     "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()", "Cross-Origin-Opener-Policy": "same-origin" });
   if (req.secure) res.set("Strict-Transport-Security", "max-age=31536000");
   if (req.path.startsWith("/api")) res.set("Cache-Control", "no-store");
-  if (req.method !== "GET" && req.method !== "HEAD") {
+  if (req.method !== "GET" && req.method !== "HEAD" && !req.path.startsWith("/mcp")) {
     const o = req.headers.origin; if (o && host(o) !== req.headers.host) return res.status(403).json({ error: "bad origin" });
   }
   next();
@@ -577,7 +577,7 @@ function venueFields(b) {
   const out = {};
   for (const k of VENUE_TEXT) if (b[k] !== undefined) out[k] = String(b[k] ?? "").trim().slice(0, k === "notes" ? 4000 : 200);
   if (STAGES.includes(b.stage)) out.stage = b.stage;
-  if (["factory", "shop", "bar", "restaurant", "other"].includes(b.kind)) out.kind = b.kind;
+  if (["factory", "shop", "bar", "restaurant", "club", "other"].includes(b.kind)) out.kind = b.kind;
   if (b.next_date !== undefined) out.next_date = dateOrNull(b.next_date);
   return out;
 }
@@ -587,6 +587,23 @@ api.post("/venues", wrap(async (req, res) => {
   const k = Object.keys(f);
   res.json((await q(`INSERT INTO venues (${k.join(",")}) VALUES (${k.map((_, i) => "$" + (i + 1))}) RETURNING id`, Object.values(f))).rows[0]);
 }));
+/* many places at once: one per line, "name | address | note"; names already saved are skipped */
+async function addPlaces(text, kind) {
+  const seen = new Set((await q("SELECT lower(name) AS n FROM venues")).rows.map((r) => r.n));
+  let added = 0, skipped = 0;
+  for (const line of String(text ?? "").split("\n").slice(0, 200)) {
+    const [name, address = "", ...note] = line.split("|").map((s) => s.trim());
+    const f = venueFields({ name, address, notes: note.join(" | "), kind });
+    if (!f.name) continue;
+    if (seen.has(f.name.toLowerCase())) { skipped++; continue; }
+    seen.add(f.name.toLowerCase());
+    const k = Object.keys(f);
+    await q(`INSERT INTO venues (${k.join(",")}) VALUES (${k.map((_, i) => "$" + (i + 1))})`, Object.values(f));
+    added++;
+  }
+  return { added, skipped };
+}
+api.post("/venues/bulk", wrap(async (req, res) => res.json(await addPlaces(req.body?.text, req.body?.kind))));
 api.patch("/venues/:id", wrap(async (req, res) => {
   const f = venueFields(req.body || {}), k = Object.keys(f);
   if (f.name === "") return res.status(400).json({ error: "name required" });
@@ -649,6 +666,75 @@ api.delete("/harale/items/:id", wrap(async (req, res) => {
   const x = (await q("SELECT user_id FROM harale_items WHERE id=$1", [+req.params.id])).rows[0];
   if (x && !ownItem(req, x)) return res.status(403).json({ error: "You don't have permission for this" });
   await q("DELETE FROM harale_items WHERE id=$1", [+req.params.id]); res.json({ ok: true });
+}));
+
+/* Private link for Claude and scripts. It reaches the Harale page only and cannot delete anything.
+   Only the owner can make it; the database keeps a hash, so the link is shown once. */
+const readLink = async () => { const r = (await q("SELECT value FROM meta WHERE key='harale_link'")).rows[0]; return r ? JSON.parse(r.value) : null; };
+api.get("/admin/link", need("owner"), wrap(async (req, res) => { const l = await readLink(); res.json({ on: !!l, made: l?.at || null }); }));
+api.post("/admin/link", need("owner"), wrap(async (req, res) => {
+  const key = crypto.randomBytes(32).toString("base64url");
+  await q("INSERT INTO meta (key, value) VALUES ('harale_link', $1) ON CONFLICT (key) DO UPDATE SET value=$1", [JSON.stringify({ h: sha(key), user: req.user.id, at: new Date().toISOString().slice(0, 10) })]);
+  res.json({ path: "/mcp/" + key });
+}));
+api.delete("/admin/link", need("owner"), wrap(async (req, res) => { await q("DELETE FROM meta WHERE key='harale_link'"); res.json({ ok: true }); }));
+
+const str = { type: "string" };
+const PLACE_PROPS = Object.fromEntries([...VENUE_TEXT, "stage", "kind", "next_date"].map((k) => [k, str]));
+const ITEM_PROPS = { title: str, body: str, place: str, result: str, link: str, status: str, on_date: str, cost: { type: "number" } };
+const TAB = { type: "string", enum: Object.keys(HA_TABS) };
+const TOOLS = [
+  { name: "read_harale", description: "Read the whole Harale page: places and the cards of every tab.", inputSchema: { type: "object", properties: {} } },
+  { name: "add_places", description: "Add places. text: one place per line as 'name | address | note'. Names already saved are skipped. kind: factory, shop, bar, restaurant, club or other.", inputSchema: { type: "object", properties: { text: str, kind: str }, required: ["text"] } },
+  { name: "update_place", description: `Change one place by id. stage: ${STAGES.join(", ")}. next_date: YYYY-MM-DD.`, inputSchema: { type: "object", properties: { id: { type: "integer" }, ...PLACE_PROPS }, required: ["id"] } },
+  { name: "add_card", description: "Add a card to a tab. 'updates' needs body, other tabs need title. status by tab: " + Object.entries(HA_TABS).map(([k, v]) => `${k}: ${v.join("/") || "none"}`).join("; "), inputSchema: { type: "object", properties: { tab: TAB, ...ITEM_PROPS }, required: ["tab"] } },
+  { name: "update_card", description: "Change one card by id.", inputSchema: { type: "object", properties: { id: { type: "integer" }, ...ITEM_PROPS }, required: ["id"] } },
+];
+const set = async (table, f, id) => { const k = Object.keys(f); if (!k.length) throw new Error("nothing to change");
+  const r = await q(`UPDATE ${table} SET ${k.map((c, i) => `${c}=$${i + 1}`)} WHERE id=$${k.length + 1}`, [...Object.values(f), id]); if (!r.rowCount) throw new Error("not found"); return { ok: true }; };
+async function runTool(name, a, link) {
+  if (name === "read_harale") return {
+    places: (await q("SELECT id, name, kind, stage, district, address, contact, phone, product, notes, next_date::text AS next_date FROM venues ORDER BY id")).rows,
+    cards: (await q("SELECT id, tab, title, body, status, on_date::text AS on_date, cost::float AS cost, place, result, link FROM harale_items ORDER BY tab, id")).rows,
+  };
+  if (name === "add_places") return addPlaces(a.text, a.kind);
+  if (name === "update_place") { const f = venueFields(a); if (f.name === "") throw new Error("name required"); return set("venues", f, parseInt(a.id, 10) || 0); }
+  if (name === "add_card") {
+    const tab = String(a.tab || ""); if (!Object.hasOwn(HA_TABS, tab)) throw new Error("bad tab");
+    const f = itemFields(a, tab); if (f.error) throw new Error(f.error);
+    if (tab === "updates" ? !f.body : !f.title) throw new Error("title required");
+    if (!f.status && HA_TABS[tab][0]) f.status = HA_TABS[tab][0];
+    const owner = (await q("SELECT id FROM users WHERE id=$1", [link.user])).rows[0];
+    Object.assign(f, { tab, user_id: owner ? owner.id : null });
+    const k = Object.keys(f);
+    return (await q(`INSERT INTO harale_items (${k.join(",")}) VALUES (${k.map((_, i) => "$" + (i + 1))}) RETURNING id`, Object.values(f))).rows[0];
+  }
+  if (name === "update_card") {
+    const id = parseInt(a.id, 10) || 0, x = (await q("SELECT tab FROM harale_items WHERE id=$1", [id])).rows[0];
+    if (!x) throw new Error("not found");
+    const f = itemFields(a, x.tab); if (f.error) throw new Error(f.error); if (f.title === "") throw new Error("title required");
+    return set("harale_items", f, id);
+  }
+  throw new Error("unknown tool");
+}
+// Model Context Protocol over HTTP: the key is the last part of the link, or an "Authorization: Bearer" header
+app.all(["/mcp", "/mcp/:key"], wrap(async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  const key = req.params.key || String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
+  const link = await readLink();
+  if (!link || !key || sha(key) !== link.h) return res.status(404).json({ error: "not found" });
+  if (req.method !== "POST") return res.status(405).set("Allow", "POST").json({ error: "POST only" });
+  const { id, method, params = {} } = req.body || {};
+  const reply = (result) => res.json({ jsonrpc: "2.0", id, result });
+  if (id === undefined) return res.status(202).end();
+  if (method === "initialize") return reply({ protocolVersion: params.protocolVersion || "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "kodorigroup-harale", version: "1.0.0" } });
+  if (method === "ping") return reply({});
+  if (method === "tools/list") return reply({ tools: TOOLS });
+  if (method === "tools/call") {
+    try { return reply({ content: [{ type: "text", text: JSON.stringify(await runTool(params.name, params.arguments || {}, link)) }] }); }
+    catch (e) { console.error(e.message); return reply({ content: [{ type: "text", text: "Error: " + (/^(nothing to change|not found|bad tab|title required|name required|unknown tool|Enter the amount|The link must)/.test(e.message) ? e.message : "could not do that") }], isError: true }); }
+  }
+  res.json({ jsonrpc: "2.0", id, error: { code: -32601, message: "Method not found" } });
 }));
 
 /* points behind a score. Exact when they add up; otherwise only what helps or hurts is shown, never invented numbers. */
