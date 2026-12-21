@@ -74,6 +74,7 @@ async function migrate() {
   ALTER TABLE notes ADD COLUMN IF NOT EXISTS user_id int REFERENCES users(id) ON DELETE SET NULL;
   ALTER TABLE tasks ADD COLUMN IF NOT EXISTS user_id int REFERENCES users(id) ON DELETE SET NULL;
   ALTER TABLE tasks ADD COLUMN IF NOT EXISTS plan boolean NOT NULL DEFAULT false;
+  ALTER TABLE opportunities ADD COLUMN IF NOT EXISTS details jsonb;
   CREATE TABLE IF NOT EXISTS invites (id serial PRIMARY KEY, token_hash text UNIQUE NOT NULL, email text NOT NULL, role text NOT NULL, expires_at timestamptz NOT NULL, created_at timestamptz DEFAULT now());
   CREATE TABLE IF NOT EXISTS meta (key text PRIMARY KEY, value text);
   `);
@@ -375,6 +376,87 @@ api.get("/opportunities", wrap(async (req, res) => {
   res.json(r.rows);
 }));
 
+/* points behind a score. Exact when they add up; otherwise only what helps or hurts is shown, never invented numbers. */
+function scoreParts(o) {
+  const n = o.score, p = [];
+  if (o.section === "grants") return [["Grants are not scored automatically", n]];
+  if (o.type === "R" || o.type === "T") p.push(["Research or technology request: needs a lab or your own product", 7]);
+  else if (/ideas\.dk\.ge/.test(o.url || "")) {
+    if (/დახურულია|შეჩერებულია/.test(o.title)) p.push(["The listing is closed", 15]);
+    else {
+      p.push(geoSection(o.title) === "needs" ? ["They are asking for a supplier or partner", 56] : ["It is an offer to join or invest", 50]);
+      if (o.posted && new Date(o.first_seen) - new Date(o.posted) < 14 * 864e5) p.push(["It was fresh when found (under 14 days)", 6]);
+    }
+  } else if (o.ref && /^BR/.test(o.ref)) {
+    const x = o.title.toLowerCase();
+    p.push(["Starting points for any business request", 40]);
+    if (/(distribut|import|agent|reseller|wholesal|broker|commission|trading|retail|supplier|suppliers)/.test(x)) p.push(["A trading role: you can do it without making the product", 12]);
+    if (/(manufactur|produc|contract manufactur|subcontract)/.test(x)) p.push(["Production is involved, which is harder to deliver", -8]);
+    if (/(robot|machine|equipment|laser|battery|semiconductor|medical|pharma|certif|organic|patent)/.test(x)) p.push(["Specialised goods: certificates, machines or expertise", -10]);
+    if (o.posted) {
+      const d = (new Date(o.first_seen) - new Date(o.posted)) / 864e5;
+      const a = d < 30 ? 10 : d < 120 ? 4 : d > 365 ? -25 : d > 240 ? -12 : 0;
+      if (a) p.push([a > 0 ? "The listing was recent when found" : "The listing was old when found", a]);
+    }
+  } else p.push(["Starting points for a card added by hand or from another site", 30]);
+  const rest = n - p.reduce((s, x) => s + x[1], 0);
+  if (!rest) return p;
+  return [[o.score_hand ? "Set by hand. The factors below are for guidance." : "Score from the first import. Its exact points were not saved.", null],
+    ...p.filter((x) => !/^Starting points/.test(x[0])).map(([label, v]) => [label, v > 0 ? "▲" : "▼"])];
+}
+
+/* read the original listing: what they ask for, what the partner must do, which countries */
+const STUDY_HOSTS = ["een.ec.europa.eu", "ideas.dk.ge"];
+const studiable = (u) => { try { const x = new URL(u); return x.protocol === "https:" && STUDY_HOSTS.includes(x.hostname); } catch { return false; } };
+const REQUIREMENTS = [
+  ["certificates|certif|compliance|compliant|\\bCE\\b|regulation|სერტიფიკ|სტანდარტ", "Collect the certificates and EU compliance documents for the product"],
+  ["quality|ხარისხ", "Show proof of quality: samples, photos, test results"],
+  ["sample|ნიმუშ", "Prepare product samples and know the cost of sending them"],
+  ["reliab|deliver|lead time|logistic|shipping|მიწოდებ|ლოჯისტ", "Work out delivery time, transport cost and how much you can ship each month"],
+  ["capacity|volume|quantit|minimum order|large scale|რაოდენობ|მოცულობ", "Confirm the quantity you can supply and your minimum order"],
+  ["pric|cost.competitive|competitive cost|ფას", "Prepare a price list with delivery terms"],
+  ["documentation|catalogue|catalog|technical data|data ?sheet|დოკუმენტ|კატალოგ", "Prepare a catalogue and technical data sheets in English"],
+  ["marketing material|promotional|brand materials|მარკეტინგ", "Prepare marketing material the partner can use"],
+  ["experience|track record|proven|გამოცდილებ", "Write down your experience and two or three reference clients"],
+  ["exclusiv|ექსკლუზ", "Decide whether you can accept or offer exclusivity, and on what terms"],
+  ["organic|food|ingredient|HACCP|ISO ?22000|სურსათ|საკვებ", "Check the food safety papers required (for example HACCP)"],
+  ["sales network|distribution network|sales channel|market knowledge|local market|გაყიდვების ქსელ", "Describe your sales network and the customers you can reach"],
+  ["after.sales|technical support|maintenance|installation|training", "Plan who will give after-sales service and technical support"],
+  ["invest|capital|ინვესტიც|კაპიტალ", "Work out how much money you need and where it comes from"],
+];
+function parseListing(html, url) {
+  const $ = cheerio.load(html);
+  $("br").replaceWith("\n"); $("li").prepend("- "); $("p, li, div, ul, ol, h2, h3").append("\n");
+  const clean = (t) => t.replace(/[ \t\u00a0]+/g, " ").replace(/ ?\n ?/g, "\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, 2500);
+  const f = {};
+  if (new URL(url).hostname === "ideas.dk.ge") {
+    const text = $("article p, main p").map((_, p) => clean($(p).text())).get().filter((t) => t.length > 40).join("\n\n");
+    if (text) f["Full Description"] = text.slice(0, 2500);
+  } else {
+    $("dt").each((_, dt) => {
+      const k = $(dt).text().replace(/\s+/g, " ").trim(), v = clean($(dt).next("dd").text());
+      if (k && v && !f[k]) f[k] = v;
+    });
+  }
+  return f;
+}
+const WANTED = ["Full Description", "Technical Specification or Expertise Sought", "Expected Role of a Partner", "Type and Size of Partner", "Advantages and Innovations", "Stage of Development", "Targeted Countries", "Term of Validity"];
+function analyse(f) {
+  if (!f) return null;
+  const want = ["Technical Specification or Expertise Sought", "Expected Role of a Partner", "Full Description"].map((k) => f[k] || "").join("\n");
+  const sentences = want.split(/(?<=[.!?;])\s+|\n+/).map((x) => x.replace(/^- /, "").trim()).filter(Boolean);
+  const needs = [];
+  for (const [re, step] of REQUIREMENTS) {
+    const hit = sentences.find((x) => new RegExp(re, "i").test(x));
+    if (hit) needs.push({ step, quote: hit.length > 220 ? hit.slice(0, 217) + "..." : hit });
+  }
+  const countries = f["Targeted Countries"] || f["Targeted countries"] || "";
+  const georgia = !countries ? null : /all countries|world/i.test(countries) || /\bGeorgia\b/.test(countries) ? "yes" : "unlisted";
+  const end = /-\s*(\d{1,2} [A-Z][a-z]+ \d{4})/.exec(f["Term of Validity"] || "")?.[1];
+  const expired = end ? new Date(end + " 23:59:59 UTC") < new Date() : false;
+  return { needs, georgia, expired, sections: WANTED.filter((k) => f[k]).map((k) => [k, f[k]]) };
+}
+
 function whyScore(o) {
   if (o.section === "grants") return ["Grants are not scored automatically. Set the score yourself when you know how well it fits."];
   if (o.score_hand) return ["This score was set by hand."];
@@ -392,7 +474,7 @@ api.get("/opportunities/:id", wrap(async (req, res) => {
     q("SELECT id, title, due::text AS due, done, plan, user_id FROM tasks WHERE opportunity_id=$1 ORDER BY done, due NULLS LAST, id", [id]),
     q("SELECT id, name, size, created_at FROM documents WHERE opportunity_id=$1 ORDER BY id DESC", [id]),
   ]);
-  res.json({ ...o, why: whyScore(o), noteList: notes.rows, tasks: tasks.rows, documents: docs.rows });
+  res.json({ ...o, parts: scoreParts(o), study: analyse(o.details), studiable: studiable(o.url), why: whyScore(o), noteList: notes.rows, tasks: tasks.rows, documents: docs.rows });
 }));
 const STATUSES = ["new", "interested", "contacted", "negotiating", "won", "lost", "ignored"];
 api.patch("/opportunities/:id", wrap(async (req, res) => {
@@ -432,6 +514,17 @@ api.post("/opportunities", wrap(async (req, res) => {
 }));
 api.delete("/opportunities/:id", need("manager"), wrap(async (req, res) => { await q("DELETE FROM opportunities WHERE id=$1", [+req.params.id]); res.json({ ok: true }); }));
 
+api.post("/opportunities/:id/study", wrap(async (req, res) => {
+  const o = (await q("SELECT id, url FROM opportunities WHERE id=$1", [+req.params.id])).rows[0];
+  if (!o) return res.status(404).json({ error: "not found" });
+  if (!studiable(o.url)) return res.status(400).json({ error: "This listing can't be read automatically" });
+  let f = {};
+  try { f = parseListing(await getHtml(o.url), o.url); } catch (e) { console.error("study", o.id, e.message); }
+  if (!Object.keys(f).length) return res.status(502).json({ error: "Could not read the original listing" });
+  await q("UPDATE opportunities SET details=$2 WHERE id=$1", [o.id, JSON.stringify(f)]);
+  res.json({ ok: true });
+}));
+
 /* step by step plans: fixed templates, [days from today, step] */
 const PLANS = {
   needs: [[0, "Read the whole listing and note what they ask for"], [1, "Check you can supply it: source, quantity, price"], [3, "Find 2 or 3 possible suppliers and ask for quotes"], [5, "Write a short company introduction"], [7, "Send your expression of interest"], [14, "Follow up if there is no answer"], [21, "Agree a sample or trial order"], [35, "Agree terms and sign the contract (ask a lawyer)"], [60, "Deliver, get paid, and ask for a repeat order"]],
@@ -439,10 +532,15 @@ const PLANS = {
   grants: [[0, "Read the rules and find the deadline"], [1, "Check that your company is eligible"], [3, "List the documents you need"], [7, "Write the project idea and the budget"], [12, "Ask someone to review the draft"], [14, "Submit the application before the deadline"], [30, "Track the answer and note any reporting duties"]],
 };
 api.post("/opportunities/:id/plan", wrap(async (req, res) => {
-  const o = (await q("SELECT id, section, owner_id FROM opportunities WHERE id=$1", [+req.params.id])).rows[0];
+  const o = (await q("SELECT id, section, owner_id, details FROM opportunities WHERE id=$1", [+req.params.id])).rows[0];
   if (!o) return res.status(404).json({ error: "not found" });
-  if ((await q("SELECT 1 FROM tasks WHERE opportunity_id=$1 AND plan", [o.id])).rows[0]) return res.status(409).json({ error: "This card already has a plan" });
-  for (const [days, title] of PLANS[o.section] || PLANS.needs)
+  const base = PLANS[o.section] || PLANS.needs;
+  /* listing steps go after the first step and before anything is sent */
+  const steps = [base[0], ...(analyse(o.details)?.needs || []).map((n) => [2, n.step]), ...base.slice(1)];
+  const have = new Set((await q("SELECT title FROM tasks WHERE opportunity_id=$1", [o.id])).rows.map((r) => r.title));
+  const missing = steps.filter(([, title]) => !have.has(title));
+  if (!missing.length) return res.status(409).json({ error: "This card already has a plan" });
+  for (const [days, title] of missing)
     await q("INSERT INTO tasks (opportunity_id, title, due, user_id, plan) VALUES ($1,$2, current_date + $3::int, $4, true)", [o.id, title, days, o.owner_id || req.user.id]);
   res.json({ ok: true });
 }));
