@@ -8,7 +8,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="KODORIGROUP">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2">
+<link rel="icon" type="image/svg+xml" href="/logo.svg">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="robots" content="noindex">
 <title>KODORIGROUP</title>
@@ -85,6 +86,7 @@
   details summary { cursor:pointer; font-weight:700; margin-top:8px; }
   @media (max-width:980px) { .cards { grid-template-columns:1fr; } }
   .grid2 > * { min-width:0; } .form select, .form input:not([type=checkbox]):not([type=number]) { width:100%; min-width:0; }
+  h1 .logo { width:34px; height:34px; vertical-align:middle; margin-right:8px; border-radius:8px; } aside h1 .logo { width:26px; height:26px; margin-right:5px; }
   .top { display:flex; justify-content:space-between; align-items:center; gap:10px; } #menu { display:none; }
   @media (max-width:720px) {
     .shell { display:block; } main { padding:14px max(14px,env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left)); }
@@ -171,7 +173,7 @@ const can = (role) => ({ viewer: 0, member: 1, manager: 2, owner: 3 })[state.me.
 function renderLogin(msg = "") {
   if ($("#dlg").open) $("#dlg").close();
   const token = (location.hash.match(/^#invite=([a-f0-9]+)$/) || [])[1];
-  $("#app").innerHTML = `<form class="login box" id="lf"><h1>KODORIGROUP</h1>
+  $("#app").innerHTML = `<form class="login box" id="lf"><h1><img class="logo" src="/logo.svg" alt="">KODORIGROUP</h1>
     ${token ? `<div>You're invited. Choose your name and a password of at least 10 characters.</div><input name="name" placeholder="Your name" required>
       <input name="password" type="password" placeholder="New password" autocomplete="new-password" minlength="10" required>`
     : `<input name="email" type="email" placeholder="Email" autocomplete="username" required>
@@ -201,7 +203,7 @@ const reload = async () => { await refreshAll(); shell(); };
 /* ---------- shell ---------- */
 const TABS = () => [["news", "News"], ["needs", "Needs (buyers)"], ["offers", "Offers & franchises"], ["tenders", "Tenders"], ["near", "Neighbours"], ["grants", "Grants"], ["ideas", "Ideas & research"], ["future", "Business ideas"], ["mine", "My pipeline"], ["list", "All opportunities"], ["tasks", "Tasks"], ["people", "Companies & contacts"], ["team", "Team"], ["integrations", "Integrations"], ...(can("owner") ? [["admin", "Admin"]] : [])];
 function shell() {
-  $("#app").innerHTML = `<div class="shell"><aside><div class="top"><h1>KODORIGROUP</h1><button id="menu" aria-expanded="false">Menu ☰</button></div><nav>${TABS().map(([k, n]) => `<button data-t="${k}" class="${state.tab === k ? "on" : ""}">${n}</button>`).join("")}</nav>
+  $("#app").innerHTML = `<div class="shell"><aside><div class="top"><h1><img class="logo" src="/logo.svg" alt="">KODORIGROUP</h1><button id="menu" aria-expanded="false">Menu ☰</button></div><nav>${TABS().map(([k, n]) => `<button data-t="${k}" class="${state.tab === k ? "on" : ""}">${n}</button>`).join("")}</nav>
     <div class="who"><span class="muted">${esc(state.me.name || state.me.email)} · ${esc(state.me.role)}</span>${langButton()}<button id="out">Sign out</button></div></aside><main id="main"></main></div>`;
   $$("aside nav button").forEach((b) => (b.onclick = () => { state.tab = b.dataset.t; scrollTo(0, 0); state.shown = 40; state.f = { ...NOFILTER, sort: state.f.sort }; shell(); }));
   bindLang(shell);
