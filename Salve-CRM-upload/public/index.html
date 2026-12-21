@@ -6,68 +6,70 @@
 <meta name="robots" content="noindex">
 <title>KODORIGROUP</title>
 <style>
-  :root { --ink:#1d2433; --muted:#5d6678; --bg:#fff8ec; --green:#b9efb0; --yellow:#ffe680; --orange:#ffc38a; --lilac:#ddccff; --blue:#bfe2ff; --pink:#ffc9dc; }
+  :root { color-scheme:dark; --ink:#f2f2f2; --line:#4a4a4a; --panel:#141414; --muted:#a3a3a3; --bg:#000; --green:#7ee081; --yellow:#ffe066; --orange:#ffa04d; --red:#ff6b6b; --gray:#c4c4c4; }
   * { box-sizing:border-box; }
   body { margin:0; font:14px/1.45 "Nunito",system-ui,-apple-system,Segoe UI,Roboto,sans-serif; color:var(--ink); background:var(--bg); }
-  a { color:#1a56b0; }
+  a { color:var(--yellow); }
   button, input, select, textarea { font:inherit; color:var(--ink); }
-  button { cursor:pointer; padding:6px 12px; border:2px solid var(--ink); background:#fff; border-radius:12px; box-shadow:2px 2px 0 var(--ink); font-weight:600; }
+  button { cursor:pointer; padding:6px 12px; border:2px solid var(--line); background:var(--panel); border-radius:12px; box-shadow:2px 2px 0 #000; font-weight:600; }
   button:active { transform:translate(2px,2px); box-shadow:none; }
-  button.primary { background:var(--yellow); }
-  button.danger { color:#b42318; }
-  input, select, textarea { padding:7px 10px; border:2px solid var(--ink); border-radius:10px; background:#fff; max-width:100%; }
+  button.primary { background:var(--yellow); color:#111; border-color:var(--yellow); }
+  button.danger { color:var(--red); }
+  input, select, textarea { padding:7px 10px; border:2px solid var(--line); border-radius:10px; background:var(--panel); max-width:100%; }
   textarea { width:100%; min-height:70px; }
   .shell { display:grid; grid-template-columns:220px minmax(0,1fr); min-height:100vh; }
-  aside { background:var(--blue); border-right:3px solid var(--ink); padding:16px 12px; position:sticky; top:0; height:100vh; overflow:auto; display:flex; flex-direction:column; gap:6px; }
+  aside { background:#0b0b0b; border-right:3px solid var(--line); padding:16px 12px; position:sticky; top:0; height:100vh; overflow:auto; display:flex; flex-direction:column; gap:6px; }
   aside h1 { font-size:19px; margin:0 0 10px; letter-spacing:.04em; }
   aside nav { display:flex; flex-direction:column; gap:6px; }
   aside nav button { text-align:left; box-shadow:none; border-color:transparent; background:none; }
-  aside nav button.on { background:#fff; border-color:var(--ink); box-shadow:3px 3px 0 var(--ink); }
+  aside nav button.on { background:#262626; border-color:var(--ink); }
   .who { margin-top:auto; display:grid; gap:6px; word-break:break-word; }
   main { padding:22px; min-width:0; }
   main h2 { margin:0 0 12px; }
   .bar { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px; align-items:center; }
   .muted { color:var(--muted); }
-  .err { color:#b42318; min-height:18px; }
-  .box { background:#fff; border:3px solid var(--ink); border-radius:18px; box-shadow:5px 5px 0 var(--ink); padding:16px; }
+  .err { color:var(--red); min-height:18px; }
+  .box { background:var(--panel); border:3px solid var(--line); border-radius:18px; box-shadow:5px 5px 0 #000; padding:16px; }
   .login { max-width:360px; margin:12vh auto; display:grid; gap:12px; }
   .login h1 { margin:0; }
   .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:14px; margin-bottom:16px; }
-  .stats div { border:3px solid var(--ink); border-radius:16px; padding:10px 14px; box-shadow:4px 4px 0 var(--ink); background:#fff; }
+  .stats div { border:3px solid var(--line); border-radius:16px; padding:10px 14px; box-shadow:4px 4px 0 #000; background:var(--panel); }
   .stats b { font-size:26px; display:block; }
   .cards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; }
-  .card { border:3px solid var(--ink); border-radius:20px; box-shadow:5px 5px 0 var(--ink); padding:14px; cursor:pointer; background:#fff; display:flex; flex-direction:column; gap:8px; overflow-wrap:anywhere; }
-  .card:hover { transform:translate(-1px,-2px); box-shadow:7px 8px 0 var(--ink); }
-  .g { background:var(--green); } .y { background:var(--yellow); } .o { background:var(--orange); } .l { background:var(--lilac); } .n { background:var(--blue); }
+  .card { border:3px solid var(--line); border-radius:20px; box-shadow:5px 5px 0 #000; padding:14px; cursor:pointer; background:var(--panel); display:flex; flex-direction:column; gap:8px; overflow-wrap:anywhere; }
+  .card:hover { transform:translate(-1px,-2px); box-shadow:7px 8px 0 #000; }
+  .g { background:var(--green) !important; } .y { background:var(--yellow) !important; } .o { background:var(--orange) !important; } .l { background:var(--red) !important; } .n { background:var(--gray) !important; }
+  .g, .y, .o, .l, .n { --ink:#111; --muted:#2b2b2b; --panel:#fff; --line:#111; color:#111; }
+  .g a, .y a, .o a, .l a, .n a { color:#111; font-weight:700; }
   .head { display:flex; gap:10px; align-items:center; }
   .head .meta { flex:1; min-width:0; }
   .score { font-size:24px; font-weight:800; text-align:center; line-height:1; }
   .score small { display:block; font-size:11px; font-weight:700; }
   .card .t { font-weight:800; font-size:15px; }
   .chips { display:flex; gap:6px; flex-wrap:wrap; }
-  .chip { border:2px solid var(--ink); background:#fff; border-radius:999px; padding:0 9px; font-size:12px; font-weight:700; }
-  .cm { background:#fff; border:2px solid var(--ink); border-radius:12px; padding:5px 9px; font-size:12px; }
+  .chip { border:2px solid var(--line); background:var(--panel); border-radius:999px; padding:0 9px; font-size:12px; font-weight:700; }
+  .cm { background:var(--panel); border:2px solid var(--line); border-radius:12px; padding:5px 9px; font-size:12px; }
   .foot { display:flex; gap:8px; align-items:center; margin-top:auto; flex-wrap:wrap; }
   .foot span { flex:1; }
   .board { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(260px,1fr); gap:14px; overflow-x:auto; align-items:start; padding:4px 8px 14px 2px; }
-  .colm { border:3px solid var(--ink); border-radius:18px; padding:10px; display:flex; flex-direction:column; gap:12px; min-height:140px; }
+  .colm { border:3px solid var(--line); border-radius:18px; padding:10px; display:flex; flex-direction:column; gap:12px; min-height:140px; }
   .colm h3 { margin:0; text-transform:uppercase; font-size:13px; display:flex; justify-content:space-between; }
   .wrap { overflow:auto; max-height:72vh; padding:0; }
   table { border-collapse:collapse; width:100%; }
-  th, td { text-align:left; padding:8px 12px; border-bottom:2px solid #e8e2d4; vertical-align:top; }
-  th { position:sticky; top:0; background:#fff; }
+  th, td { text-align:left; padding:8px 12px; border-bottom:2px solid #2c2c2c; vertical-align:top; }
+  th { position:sticky; top:0; background:var(--panel); }
   tr.row { cursor:pointer; }
   .grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:20px; align-items:start; }
   .form { display:grid; gap:8px; }
   .li { display:flex; gap:8px; align-items:center; padding:6px 0; flex-wrap:wrap; }
   .li.done .tx { text-decoration:line-through; color:var(--muted); }
-  dialog { border:3px solid var(--ink); border-radius:20px; padding:0; width:min(780px,95vw); box-shadow:8px 8px 0 var(--ink); color:var(--ink); background:var(--bg); }
-  dialog::backdrop { background:rgba(20,30,50,.45); }
+  dialog { border:3px solid var(--line); border-radius:20px; padding:0; width:min(780px,95vw); box-shadow:8px 8px 0 #000; color:var(--ink); background:#0b0b0b; }
+  dialog::backdrop { background:rgba(0,0,0,.8); }
   .dlg { padding:20px; display:grid; gap:16px; max-height:88vh; overflow:auto; overflow-wrap:anywhere; }
-  .sec { background:#fff; border:2px solid var(--ink); border-radius:14px; padding:12px; }
+  .sec { background:var(--panel); border:2px solid var(--line); border-radius:14px; padding:12px; }
   .sec h4 { margin:0 0 8px; }
   @media (max-width:980px) { .cards { grid-template-columns:1fr; } }
-  @media (max-width:720px) { .shell { display:block; } aside { position:static; height:auto; border-right:0; border-bottom:3px solid var(--ink); } aside nav { flex-direction:row; flex-wrap:wrap; } main { padding:14px; } }
+  @media (max-width:720px) { .shell { display:block; } aside { position:static; height:auto; border-right:0; border-bottom:3px solid var(--line); } aside nav { flex-direction:row; flex-wrap:wrap; } main { padding:14px; } }
 </style>
 </head>
 <body>
@@ -128,7 +130,7 @@ async function refreshAll() {
 const reload = async () => { await refreshAll(); shell(); };
 
 /* ---------- shell ---------- */
-const TABS = () => [["news", "📰 News"], ["needs", "🛒 Needs (buyers)"], ["offers", "🤝 Offers & franchises"], ["grants", "💰 Grants"], ["mine", "⭐ My pipeline"], ["list", "📋 All opportunities"], ["tasks", "✅ Tasks"], ["people", "🏢 Companies & contacts"], ["team", "👥 Team"], ["integrations", "🔌 Integrations"], ...(can("owner") ? [["admin", "🔑 Admin"]] : [])];
+const TABS = () => [["news", "News"], ["needs", "Needs (buyers)"], ["offers", "Offers & franchises"], ["grants", "Grants"], ["mine", "My pipeline"], ["list", "All opportunities"], ["tasks", "Tasks"], ["people", "Companies & contacts"], ["team", "Team"], ["integrations", "Integrations"], ...(can("owner") ? [["admin", "Admin"]] : [])];
 function shell() {
   $("#app").innerHTML = `<div class="shell"><aside><h1>KODORIGROUP</h1><nav>${TABS().map(([k, n]) => `<button data-t="${k}" class="${state.tab === k ? "on" : ""}">${n}</button>`).join("")}</nav>
     <div class="who"><span class="muted">${esc(state.me.name || state.me.email)} · ${esc(state.me.role)}</span><button id="out">Sign out</button></div></aside><main id="main"></main></div>`;
@@ -138,35 +140,31 @@ function shell() {
 }
 
 /* ---------- card look ---------- */
-const level = (o) => (o.section === "grants" && !o.score ? ["n", "not scored"] : o.score >= 65 ? ["g", "very easy"] : o.score >= 50 ? ["y", "doable"] : o.score >= 40 ? ["o", "hard"] : ["l", "long shot"]);
-function face(c) {
-  const mouth = { g: "M13 25 Q20 34 27 25", y: "M14 27 Q20 31 26 27", o: "M14 28 L26 28", l: "M14 30 Q20 24 26 30", n: "M15 28 Q20 31 25 28" }[c];
-  return `<svg width="42" height="42" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#fff" stroke="#1d2433" stroke-width="3"/><circle cx="14" cy="16" r="2.6" fill="#1d2433"/><circle cx="26" cy="16" r="2.6" fill="#1d2433"/><path d="${mouth}" fill="none" stroke="#1d2433" stroke-width="3" stroke-linecap="round"/></svg>`;
-}
+const level = (o) => (o.section === "grants" && !o.score ? ["n", "not scored"] : o.score >= 65 ? ["g", "very easy"] : o.score >= 50 ? ["y", "doable"] : o.score >= 40 ? ["o", "hard"] : ["l", "very hard"]);
 const age = (d) => (d ? (Date.now() - new Date(d).getTime()) / 864e5 : null);
 const today = () => new Date().toLocaleDateString("en-CA");
 const closed = (o) => (o.deadline ? o.deadline < today() : /დახურულია/.test(o.title) || age(o.posted) > 365);
 const isNew = (o) => o.posted && age(o.posted) <= 14;
 function badges(o) {
   const b = [];
-  if (closed(o)) b.push("⏰ Probably closed");
-  else if (o.score >= 65) b.push("🚀 Easy win");
-  if (isNew(o)) b.push("✨ New");
-  if (o.type !== "B") b.push("🔬 Needs a lab");
-  if (o.country === "Georgia") b.push("📍 Local");
-  if (!o.owner_id && o.score >= 50 && !closed(o)) b.push("🙋 Nobody on it");
+  if (closed(o)) b.push("Probably closed");
+  else if (o.score >= 65) b.push("Easy win");
+  if (isNew(o)) b.push("New");
+  if (o.type !== "B") b.push("Needs a lab");
+  if (o.country === "Georgia") b.push("Local");
+  if (!o.owner_id && o.score >= 50 && !closed(o)) b.push("Nobody on it");
   return b;
 }
 function card(o) {
   const [c, word] = level(o);
   return `<div class="card ${c}" data-id="${o.id}">
-    <div class="head">${face(c)}<div class="meta"><b>${esc(o.country || "Country not stated")}</b><div class="muted">${esc(o.deal_type || TYPES[o.type] || "")}${o.posted ? " · " + o.posted : ""}</div></div>
+    <div class="head"><div class="meta"><b>${esc(o.country || "Country not stated")}</b><div class="muted">${esc(o.deal_type || TYPES[o.type] || "")}${o.posted ? " · " + o.posted : ""}</div></div>
       <div class="score">${c === "n" ? "–" : o.score}<small>${word}</small></div></div>
     <div class="t">${esc(o.title)}</div>
     ${o.section === "grants" ? `<div>${esc(o.funder || "Funder not set")} · ${esc(o.amount || "amount not set")} · ${o.deadline ? "deadline " + o.deadline : "no deadline set"}</div>` : ""}
     <div class="chips">${badges(o).map((b) => `<span class="chip">${b}</span>`).join("")}</div>
-    ${o.comments ? `<div class="cm">💬 ${o.comments} · ${esc((o.last_comment || "").slice(0, 110))}</div>` : ""}
-    <div class="foot"><span class="muted">${o.owner ? "👤 " + esc(o.owner) + " · " + o.status : esc(o.source || "")}${o.open_tasks ? " · " + o.open_tasks + " open task(s)" : ""}</span>
+    ${o.comments ? `<div class="cm">${o.comments} comment(s) · ${esc((o.last_comment || "").slice(0, 110))}</div>` : ""}
+    <div class="foot"><span class="muted">${o.owner ? "" + esc(o.owner) + " · " + o.status : esc(o.source || "")}${o.open_tasks ? " · " + o.open_tasks + " open task(s)" : ""}</span>
       ${!o.owner_id && can("member") ? `<button data-take="${o.id}">Take it</button>` : ""}</div></div>`;
 }
 function bindCards() {
@@ -215,7 +213,7 @@ function viewCards(section) {
     const rows = filtered(base);
     const stats = section ? "" : `<div class="stats"><div class="g"><b>${base.filter((o) => o.score >= 65 && !closed(o)).length}</b>easy wins</div><div><b>${base.filter(isNew).length}</b>new in the last 14 days</div>
       <div><b>${base.filter((o) => !o.owner_id && o.score >= 50 && !closed(o)).length}</b>good cards nobody has taken</div><div><b>${base.filter((o) => o.owner_id === state.me.id).length}</b>cards on your page</div></div>
-      <p>Higher score = easier to start. <span class="chip g">65+ very easy</span> <span class="chip y">50–64 doable</span> <span class="chip o">40–49 hard</span> <span class="chip l">under 40 long shot</span></p>`;
+      <p>Higher score = easier to start. <span class="chip g">65+ very easy</span> <span class="chip y">50–64 doable</span> <span class="chip o">40–49 hard</span> <span class="chip l">under 40 very hard</span></p>`;
     $("#main").innerHTML = `<h2>${section ? SECTION[section] : "News"}</h2>${stats}${filterBar(base, section)}<p class="muted">${rows.length} cards</p>
       <div class="cards">${rows.slice(0, state.shown).map(card).join("") || '<div class="box">Nothing here yet.</div>'}</div>
       ${rows.length > state.shown ? `<p><button id="more">Show more</button></p>` : ""}`;
@@ -227,12 +225,12 @@ function viewCards(section) {
 
 /* ---------- my pipeline ---------- */
 function viewMine() {
-  const colors = { new: "#eef6ff", interested: "#fff4bf", contacted: "#ffe1c4", negotiating: "#ece3ff", won: "#d8f7d2", lost: "#ffdde8" };
+  const colors = ["new", "interested", "contacted", "negotiating", "won", "lost"];
   const mine = state.opps.filter((o) => o.owner_id === state.me.id);
   const draw = () => {
     const rows = filtered(mine);
     $("#main").innerHTML = `<h2>My pipeline</h2>${filterBar(mine)}${mine.length ? "" : '<p class="muted">Press "Take it" on a card in News to add it here.</p>'}
-      <div class="board">${Object.keys(colors).map((s) => { const items = rows.filter((o) => o.status === s); return `<div class="colm" style="background:${colors[s]}"><h3><span>${s}</span><span>${items.length}</span></h3>${items.map(card).join("")}</div>`; }).join("")}</div>`;
+      <div class="board">${colors.map((s) => { const items = rows.filter((o) => o.status === s); return `<div class="colm"><h3><span>${s}</span><span>${items.length}</span></h3>${items.map(card).join("")}</div>`; }).join("")}</div>`;
     bindFilters(draw); bindCards();
   };
   draw();
@@ -263,7 +261,7 @@ async function oppDialog(id) {
     const [c, word] = level(o);
     const top = $("#dlgBody").scrollTop;
     $("#dlgBody").innerHTML = `
-      <div class="sec ${c}"><div class="head">${face(c)}<div class="meta">${esc(o.country || "")} · ${esc(o.deal_type || "")} · ${esc(o.source || "")}</div><div class="score">${c === "n" ? "–" : o.score}<small>${word}</small></div><button id="x">Close</button></div>
+      <div class="sec ${c}"><div class="head"><div class="meta">${esc(o.country || "")} · ${esc(o.deal_type || "")} · ${esc(o.source || "")}</div><div class="score">${c === "n" ? "–" : o.score}<small>${word}</small></div><button id="x">Close</button></div>
         <h2 style="margin:8px 0">${esc(o.title)}</h2>${o.summary ? `<p>${esc(o.summary)}</p>` : ""}
         <div class="muted">${esc([o.sector, o.posted && "posted " + o.posted, o.ref].filter(Boolean).join(" · "))}</div>${link(o.url) ? `<a href="${esc(o.url)}" target="_blank" rel="noopener">Open original listing ↗</a>` : ""}</div>
       <div class="bar"><label>Status ${sel("st", STATUSES.map((s) => [s, s]), o.status)}</label><label>Page ${sel("se", Object.entries(SECTION), o.section)}</label>
@@ -271,7 +269,7 @@ async function oppDialog(id) {
         <label>Company ${sel("co", state.companies.map((x) => [x.id, x.name]), o.company_id, "-")}</label><label>Contact ${sel("ct", state.contacts.map((x) => [x.id, x.name]), o.contact_id, "-")}</label>
         ${o.section === "grants" ? `<label>Funder <input id="fn" value="${esc(o.funder)}" ${edit}></label><label>Amount <input id="am" value="${esc(o.amount)}" ${edit}></label><label>Deadline <input id="dl" type="date" value="${o.deadline || ""}" ${edit}></label>` : ""}</div>
       <div class="sec"><h4>Why this score</h4>${o.why.map((w) => `<div>• ${esc(w)}</div>`).join("")}</div>
-      <div class="sec"><h4>How to succeed</h4>${TIPS[o.section].map((w) => `<div>💡 ${w}</div>`).join("")}</div>
+      <div class="sec"><h4>How to succeed</h4>${TIPS[o.section].map((w) => `<div>${w}</div>`).join("")}</div>
       <div class="sec"><h4>Plan and tasks</h4>${o.tasks.some((t) => t.plan) || !can("member") ? "" : '<button class="primary" id="plan">Create the step by step plan</button>'}
         ${o.tasks.map((t) => `<div class="li ${t.done ? "done" : ""}"><input type="checkbox" data-tk="${t.id}" ${t.done ? "checked" : ""} ${edit}><input class="tx" data-tt="${t.id}" value="${esc(t.title)}" style="flex:1;min-width:220px" ${edit}><input type="date" data-td="${t.id}" value="${t.due || ""}" ${edit}>${can("member") ? `<button class="danger" data-dt="${t.id}">✕</button>` : ""}</div>`).join("")}
         ${can("member") ? '<div class="bar" style="margin-top:8px"><input id="tt" placeholder="New task" style="flex:1"><input id="td" type="date"><button id="ta">Add</button></div>' : ""}</div>
@@ -355,7 +353,7 @@ function viewPeople() {
 
 /* ---------- team and admin ---------- */
 function viewTeam() {
-  $("#main").innerHTML = `<h2>Team</h2><div class="cards">${state.team.map((u) => `<div class="box"><b>👤 ${esc(u.name)}</b> <span class="chip">${u.role}</span><div class="muted">${esc(u.email)}</div><div>${u.cards} card(s) · ${u.wins} won</div>
+  $("#main").innerHTML = `<h2>Team</h2><div class="cards">${state.team.map((u) => `<div class="box"><b>${esc(u.name)}</b> <span class="chip">${u.role}</span><div class="muted">${esc(u.email)}</div><div>${u.cards} card(s) · ${u.wins} won</div>
     ${state.opps.filter((o) => o.owner_id === u.id).slice(0, 8).map((o) => `<div class="li"><span class="chip ${level(o)[0]}">${o.score}</span><a href="#" data-op="${o.id}" style="flex:1">${esc(o.title)}</a><span class="muted">${o.status}</span></div>`).join("")}</div>`).join("")}</div>`;
   $$("[data-op]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); oppDialog(+a.dataset.op); }));
 }
