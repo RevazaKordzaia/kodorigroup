@@ -31,7 +31,7 @@ const SESSION_DAYS = 14;
 async function auth(req, res, next) {
   const sid = parseCookies(req).sid;
   if (sid) {
-    const r = await q("SELECT u.id, u.email, u.name, u.role FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.id=$1 AND s.expires_at>now()", [sid]);
+    const r = await q("SELECT u.id, u.email, u.name, u.role, u.pages FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.id=$1 AND s.expires_at>now()", [sid]);
     if (r.rows[0]) { req.user = r.rows[0]; return next(); }
   }
   res.status(401).json({ error: "login required" });
@@ -82,6 +82,7 @@ async function migrate() {
   ALTER TABLE opportunities ADD COLUMN IF NOT EXISTS follow_up date;
   ALTER TABLE opportunities ADD COLUMN IF NOT EXISTS deal_value numeric;
   ALTER TABLE opportunities ADD COLUMN IF NOT EXISTS deal_currency text;
+  ALTER TABLE users ADD COLUMN IF NOT EXISTS pages text[];
   CREATE TABLE IF NOT EXISTS venues (id serial PRIMARY KEY, name text NOT NULL, district text, address text, contact text, phone text, product text, stage text NOT NULL DEFAULT 'to visit', next_date date, notes text, created_at timestamptz DEFAULT now());
   `);
 }
@@ -478,11 +479,30 @@ const SECTIONS = ["needs", "offers", "grants", "tenders", "ideas", "future"];
 const UNSCORED = ["grants", "future"];
 const dateOrNull = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(d || "") && !isNaN(Date.parse(d)) ? d : null);
 
+/* which pages each account may open. NULL means all; the owner always has all. */
+const PAGES = ["news", "needs", "offers", "tenders", "near", "grants", "ideas", "future", "info", "harale", "mine", "list", "tasks", "people", "team", "integrations"];
+const CARD_PAGES = ["needs", "offers", "grants", "tenders", "ideas", "future"];
+const has = (req, page) => req.user.role === "owner" || !req.user.pages || req.user.pages.includes(page);
+const seesCard = async (req, sql, id) => { const r = (await q(sql, [id])).rows[0]; return !r || !r.section || has(req, r.section); };
+const CARD_OF = {
+  opportunities: "SELECT section FROM opportunities WHERE id=$1",
+  notes: "SELECT o.section FROM notes x JOIN opportunities o ON o.id=x.opportunity_id WHERE x.id=$1",
+  tasks: "SELECT o.section FROM tasks x JOIN opportunities o ON o.id=x.opportunity_id WHERE x.id=$1",
+  documents: "SELECT o.section FROM documents x JOIN opportunities o ON o.id=x.opportunity_id WHERE x.id=$1",
+};
+const blocked = (res) => res.status(403).json({ error: "You don't have permission for this" });
+for (const [root, sql] of Object.entries(CARD_OF)) api.use(`/${root}/:id`, (req, res, next) =>
+  seesCard(req, sql, parseInt(req.params.id, 10) || 0).then((ok) => (ok ? next() : blocked(res))).catch(next));
+api.use("/venues", (req, res, next) => (has(req, "harale") ? next() : blocked(res)));
+for (const [root, page] of [["companies", "people"], ["contacts", "people"], ["sources", "integrations"]]) api.use(`/${root}`, (req, res, next) =>
+  has(req, page) ? next() : req.method === "GET" ? res.json([]) : blocked(res));
+
 api.get("/me", (req, res) => res.json(req.user));
-api.get("/team", wrap(async (req, res) => res.json((await q(`SELECT u.id, COALESCE(NULLIF(u.name,''), split_part(u.email,'@',1)) AS name, u.email, u.role,
+api.get("/team", wrap(async (req, res) => res.json((await q(`SELECT u.id, COALESCE(NULLIF(u.name,''), split_part(u.email,'@',1)) AS name, u.email, u.role, u.pages,
   (SELECT count(*) FROM opportunities o WHERE o.owner_id=u.id AND o.status NOT IN ('lost','ignored'))::int AS cards,
   (SELECT count(*) FROM opportunities o WHERE o.owner_id=u.id AND o.status='won')::int AS wins
-  FROM users u ORDER BY u.id`)).rows)));
+  FROM users u ORDER BY u.id`)).rows.map(({ pages, email, cards, wins, ...u }) => ({ ...u,
+    ...(has(req, "team") ? { email, cards, wins } : {}), ...(req.user.role === "owner" ? { pages } : {}) })))));
 
 /* opportunities */
 api.get("/opportunities", wrap(async (req, res) => {
@@ -497,7 +517,7 @@ api.get("/opportunities", wrap(async (req, res) => {
     (SELECT body FROM notes n WHERE n.opportunity_id=o.id ORDER BY n.id DESC LIMIT 1) AS last_comment
     FROM opportunities o LEFT JOIN sources s ON s.id=o.source_id LEFT JOIN companies c ON c.id=o.company_id LEFT JOIN users u ON u.id=o.owner_id
     ORDER BY o.score DESC, o.posted DESC NULLS LAST, o.id`);
-  res.json(r.rows);
+  res.json(r.rows.filter((o) => has(req, o.section)));
 }));
 
 api.get("/alerts", need("owner"), (req, res) => res.json({ ready: tgReady() }));
@@ -636,7 +656,7 @@ api.patch("/opportunities/:id", wrap(async (req, res) => {
   const b = req.body || {}, sets = [], vals = [];
   const add = (col, v) => { vals.push(v); sets.push(`${col}=$${vals.length}`); };
   if (b.status !== undefined) { if (!STATUSES.includes(b.status)) return res.status(400).json({ error: "bad status" }); add("status", b.status); }
-  if (b.section !== undefined) { if (!SECTIONS.includes(b.section)) return res.status(400).json({ error: "bad section" }); add("section", b.section); }
+  if (b.section !== undefined) { if (!SECTIONS.includes(b.section)) return res.status(400).json({ error: "bad section" }); if (!has(req, b.section)) return blocked(res); add("section", b.section); }
   if (b.company_id !== undefined) add("company_id", b.company_id || null);
   if (b.contact_id !== undefined) add("contact_id", b.contact_id || null);
   if (b.owner_id !== undefined) add("owner_id", b.owner_id || null);
@@ -662,6 +682,7 @@ api.post("/opportunities", wrap(async (req, res) => {
   const b = req.body || {}; if (!b.title) return res.status(400).json({ error: "title required" });
   const url = safeUrl(b.url); if (url === null) return res.status(400).json({ error: "The link must start with http:// or https://" });
   const section = SECTIONS.includes(b.section) ? b.section : "needs";
+  if (!has(req, section)) return blocked(res);
   let src = (await q("SELECT id FROM sources WHERE kind='manual' AND name='Added by hand' LIMIT 1")).rows[0];
   if (!src) src = (await q("INSERT INTO sources (name, kind, enabled) VALUES ('Added by hand','manual',false) RETURNING id")).rows[0];
   const ref = "M" + Date.now();
@@ -718,10 +739,13 @@ api.delete("/notes/:id", wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 api.get("/tasks", wrap(async (req, res) => {
-  res.json((await q(`SELECT t.id,t.title,t.due::text AS due,t.done,t.user_id,t.opportunity_id,o.title AS opportunity FROM tasks t LEFT JOIN opportunities o ON o.id=t.opportunity_id ORDER BY t.done, t.due NULLS LAST, t.id`)).rows);
+  if (!has(req, "tasks")) return res.json([]);
+  const rows = (await q(`SELECT t.id,t.title,t.due::text AS due,t.done,t.user_id,t.opportunity_id,o.title AS opportunity,o.section FROM tasks t LEFT JOIN opportunities o ON o.id=t.opportunity_id ORDER BY t.done, t.due NULLS LAST, t.id`)).rows;
+  res.json(rows.filter((t) => !t.section || has(req, t.section)));
 }));
 api.post("/tasks", wrap(async (req, res) => {
   const b = req.body || {}; if (!b.title) return res.status(400).json({ error: "title required" });
+  if (b.opportunity_id ? !(await seesCard(req, CARD_OF.opportunities, parseInt(b.opportunity_id, 10) || 0)) : !has(req, "tasks")) return blocked(res);
   await q("INSERT INTO tasks (opportunity_id, title, due, user_id) VALUES ($1,$2,$3,$4)", [b.opportunity_id || null, b.title, dateOrNull(b.due), req.user.id]); res.json({ ok: true });
 }));
 api.patch("/tasks/:id", wrap(async (req, res) => {
@@ -813,6 +837,11 @@ api.patch("/admin/users/:id", need("owner"), wrap(async (req, res) => {
   const id = +req.params.id, b = req.body || {};
   if (!(await notOwner(id))) return res.status(400).json({ error: "The owner account can't be changed here" });
   if (b.role !== undefined) { if (!ROLES.includes(b.role)) return res.status(400).json({ error: "bad role" }); await q("UPDATE users SET role=$2 WHERE id=$1", [id, b.role]); }
+  if (b.pages !== undefined) {
+    if (b.pages !== null && !Array.isArray(b.pages)) return res.status(400).json({ error: "bad pages" });
+    const list = b.pages && PAGES.filter((p) => b.pages.includes(p));
+    await q("UPDATE users SET pages=$2 WHERE id=$1", [id, !list || list.length === PAGES.length ? null : list]);
+  }
   if (b.password !== undefined) {
     if (String(b.password).length < 10) return res.status(400).json({ error: "Password needs at least 10 characters" });
     await q("UPDATE users SET pw=$2 WHERE id=$1", [id, hashPw(String(b.password))]);
