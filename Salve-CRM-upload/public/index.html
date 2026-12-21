@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Salve Space CRM</title>
+<style>
+  :root { --ink:#1d2433; --muted:#667085; --line:#e1e5ec; --bg:#f6f7fa; --acc:#1a56b0; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  a { color:var(--acc); }
+  button, input, select, textarea { font:inherit; }
+  button { cursor:pointer; padding:6px 12px; border:1px solid var(--line); background:#fff; border-radius:8px; }
+  button.primary { background:var(--acc); color:#fff; border-color:var(--acc); }
+  button.danger { color:#b42318; }
+  input, select, textarea { padding:7px 10px; border:1px solid var(--line); border-radius:8px; background:#fff; max-width:100%; }
+  textarea { width:100%; min-height:70px; }
+  header { display:flex; align-items:center; gap:18px; padding:10px 20px; background:#fff; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5; flex-wrap:wrap; }
+  header b { font-size:16px; }
+  nav { display:flex; gap:4px; flex-wrap:wrap; }
+  nav button { border:0; background:none; padding:6px 12px; border-radius:8px; }
+  nav button.on { background:#e8effb; color:var(--acc); font-weight:600; }
+  .sp { flex:1; }
+  main { padding:20px; max-width:1500px; margin:0 auto; }
+  .login { max-width:340px; margin:12vh auto; background:#fff; padding:28px; border:1px solid var(--line); border-radius:14px; display:grid; gap:12px; }
+  .login h1 { margin:0; font-size:22px; }
+  .err { color:#b42318; min-height:18px; }
+  .bar { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px; align-items:center; }
+  .muted { color:var(--muted); }
+  .board { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(250px,1fr); gap:12px; overflow-x:auto; align-items:start; padding-bottom:10px; }
+  .colm { background:#eceff4; border-radius:12px; padding:10px; min-height:120px; }
+  .colm h3 { margin:0 0 8px; font-size:13px; text-transform:uppercase; letter-spacing:.04em; display:flex; justify-content:space-between; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-bottom:8px; cursor:pointer; }
+  .card:hover { border-color:#9db4dc; }
+  .card .t { font-weight:600; margin:2px 0; }
+  .sc { display:inline-block; min-width:28px; text-align:center; font-weight:700; border-radius:6px; padding:0 6px; }
+  .sc.hi { background:#d9f0df; } .sc.mid { background:#dce9fb; } .sc.lo { background:#eceef2; }
+  .wrap { overflow:auto; background:#fff; border:1px solid var(--line); border-radius:12px; max-height:72vh; }
+  table { border-collapse:collapse; width:100%; }
+  th, td { text-align:left; padding:8px 12px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { position:sticky; top:0; background:#f3f5f8; font-size:12px; white-space:nowrap; }
+  tr.row { cursor:pointer; } tr.row:hover td { background:#f8fafc; }
+  .grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:16px; }
+  .panel { background:#fff; border:1px solid var(--line); border-radius:12px; padding:16px; }
+  .panel h3 { margin:0 0 10px; }
+  .form { display:grid; gap:8px; }
+  .src { display:grid; grid-template-columns:1fr auto; gap:6px 14px; padding:12px 0; border-bottom:1px solid var(--line); }
+  .src:last-child { border:0; }
+  .pill { display:inline-block; padding:1px 8px; border-radius:999px; font-size:12px; background:#eef1f6; }
+  .pill.ok { background:#d9f0df; } .pill.bad { background:#fde4e1; }
+  dialog { border:0; border-radius:14px; padding:0; width:min(720px,94vw); box-shadow:0 20px 60px rgba(0,0,0,.25); }
+  dialog::backdrop { background:rgba(20,30,50,.4); }
+  .dlg { padding:20px; display:grid; gap:12px; max-height:86vh; overflow:auto; }
+  .li { display:flex; gap:8px; align-items:center; padding:4px 0; }
+  .li.done span { text-decoration:line-through; color:var(--muted); }
+  .note { background:#f6f7fa; border-radius:8px; padding:8px 10px; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const STATUSES = ["new", "interested", "contacted", "negotiating", "won", "lost", "ignored"];
+const TYPES = { B: "Business", R: "Research", T: "Technology" };
+let state = { me: null, tab: "board", opps: [], tasks: [], companies: [], contacts: [], sources: [], f: { q: "", type: "", min: 0, status: "" } };
+
+async function api(path, opts = {}) {
+  const o = { method: opts.method || "GET", headers: {} };
+  if (opts.json !== undefined) { o.headers["content-type"] = "application/json"; o.body = JSON.stringify(opts.json); }
+  if (opts.raw) { o.body = opts.raw; o.headers["content-type"] = "application/octet-stream"; }
+  const r = await fetch("/api" + path, o);
+  if (r.status === 401 && path !== "/login") { state.me = null; renderLogin(); throw new Error("login"); }
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || "Error " + r.status);
+  return d;
+}
+const scClass = (s) => (s >= 60 ? "hi" : s >= 45 ? "mid" : "lo");
+
+/* ---------- login ---------- */
+function renderLogin(msg = "") {
+  $("#app").innerHTML = `<form class="login" id="lf"><h1>Salve Space CRM</h1>
+    <input name="email" type="email" placeholder="Email" autocomplete="username" required>
+    <input name="password" type="password" placeholder="Password" autocomplete="current-password" required>
+    <div class="err" id="le">${esc(msg)}</div><button class="primary">Sign in</button></form>`;
+  $("#lf").onsubmit = async (e) => {
+    e.preventDefault(); const f = new FormData(e.target);
+    try { await api("/login", { method: "POST", json: { email: f.get("email"), password: f.get("password") } }); start(); }
+    catch (x) { $("#le").textContent = x.message; }
+  };
+}
+
+/* ---------- shell ---------- */
+async function start() {
+  try { state.me = await api("/me"); } catch { return renderLogin(); }
+  await refreshAll(); shell();
+}
+async function refreshAll() {
+  const [o, t, c, k, s] = await Promise.all([api("/opportunities"), api("/tasks"), api("/companies"), api("/contacts"), api("/sources")]);
+  Object.assign(state, { opps: o, tasks: t, companies: c, contacts: k, sources: s });
+}
+const TABS = [["board", "Pipeline"], ["list", "All opportunities"], ["tasks", "Tasks"], ["people", "Companies & contacts"], ["integrations", "Integrations"]];
+function shell() {
+  $("#app").innerHTML = `<header><b>Salve Space CRM</b><nav>${TABS.map(([k, n]) => `<button data-t="${k}" class="${state.tab === k ? "on" : ""}">${n}</button>`).join("")}</nav><span class="sp"></span><span class="muted">${esc(state.me.email)}</span><button id="out">Sign out</button></header><main id="main"></main>`;
+  document.querySelectorAll("nav button").forEach((b) => (b.onclick = () => { state.tab = b.dataset.t; shell(); }));
+  $("#out").onclick = async () => { await api("/logout", { method: "POST", json: {} }); state.me = null; renderLogin(); };
+  ({ board: viewBoard, list: viewList, tasks: viewTasks, people: viewPeople, integrations: viewIntegrations })[state.tab]();
+}
+const reload = async () => { await refreshAll(); shell(); };
+
+/* ---------- filters ---------- */
+function filtered() {
+  const { q, type, min, status } = state.f, qq = q.toLowerCase();
+  return state.opps.filter((o) => (!type || o.type === type) && o.score >= min && (!status || o.status === status) && (!qq || (o.title + " " + o.country + " " + o.ref + " " + (o.company || "")).toLowerCase().includes(qq)));
+}
+function filterBar(withStatus) {
+  return `<div class="bar"><input id="fq" type="search" placeholder="Search title, country, reference" value="${esc(state.f.q)}" style="min-width:260px">
+  <select id="ft"><option value="">All types</option>${Object.entries(TYPES).map(([k, v]) => `<option value="${k}" ${state.f.type === k ? "selected" : ""}>${v}</option>`).join("")}</select>
+  <select id="fm">${[0, 40, 50, 65].map((n) => `<option value="${n}" ${state.f.min === n ? "selected" : ""}>${n ? "Score " + n + "+" : "Any score"}</option>`).join("")}</select>
+  ${withStatus ? `<select id="fs"><option value="">Any status</option>${STATUSES.map((s) => `<option ${state.f.status === s ? "selected" : ""}>${s}</option>`).join("")}</select>` : ""}
+  <button id="addo">+ Add opportunity</button></div>`;
+}
+function bindFilters(redraw) {
+  const set = (id, k, num) => { const el = $(id); if (el) el.oninput = () => { state.f[k] = num ? +el.value : el.value; redraw(); const n = $(id); if (n && n.type === "search") { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }; };
+  set("#fq", "q"); set("#ft", "type"); set("#fm", "min", true); set("#fs", "status");
+  $("#addo").onclick = addOppDialog;
+}
+
+/* ---------- pipeline ---------- */
+function viewBoard() {
+  const draw = () => {
+    const rows = filtered();
+    $("#main").innerHTML = filterBar(false) + `<div class="board">${STATUSES.filter((s) => s !== "ignored").map((s) => {
+      const items = rows.filter((o) => o.status === s);
+      const shown = s === "new" ? items.slice(0, 40) : items;
+      return `<div class="colm"><h3><span>${s}</span><span class="muted">${items.length}</span></h3>${shown.map((o) => `<div class="card" data-id="${o.id}">
+        <div><span class="sc ${scClass(o.score)}">${o.score}</span> <span class="muted">${esc(o.country)} · ${esc(o.ref)}</span></div>
+        <div class="t">${esc(o.title)}</div>${o.open_tasks ? `<div class="muted">${o.open_tasks} open task(s)</div>` : ""}</div>`).join("")}
+        ${items.length > shown.length ? `<div class="muted">+ ${items.length - shown.length} more in "All opportunities"</div>` : ""}</div>`;
+    }).join("")}</div>`;
+    bindFilters(draw);
+    document.querySelectorAll(".card").forEach((c) => (c.onclick = () => oppDialog(+c.dataset.id)));
+  };
+  draw();
+}
+
+/* ---------- list ---------- */
+function viewList() {
+  const draw = () => {
+    const rows = filtered();
+    $("#main").innerHTML = filterBar(true) + `<p class="muted">${rows.length} of ${state.opps.length} shown</p><div class="wrap"><table><thead><tr><th>Score</th><th>Status</th><th>Type</th><th>Country</th><th>Title</th><th>Source</th><th>Posted</th></tr></thead><tbody>${rows.slice(0, 500).map((o) => `<tr class="row" data-id="${o.id}"><td><span class="sc ${scClass(o.score)}">${o.score}</span></td><td>${o.status}</td><td>${TYPES[o.type] || ""}</td><td>${esc(o.country)}</td><td>${esc(o.title)}</td><td class="muted">${esc(o.source)}</td><td class="muted">${o.posted ? o.posted.slice(0, 10) : ""}</td></tr>`).join("")}</tbody></table></div>`;
+    bindFilters(draw);
+    document.querySelectorAll("tr.row").forEach((r) => (r.onclick = () => oppDialog(+r.dataset.id)));
+  };
+  draw();
+}
+
+/* ---------- opportunity dialog ---------- */
+async function oppDialog(id) {
+  const o = await api("/opportunities/" + id);
+  const dlg = $("#dlg");
+  const draw = (o) => {
+    $("#dlgBody").innerHTML = `
+      <div style="display:flex;gap:10px;align-items:start"><div style="flex:1"><div class="muted">${esc(o.country)} · ${esc(o.ref)} · ${esc(o.source)}</div><h2 style="margin:4px 0">${esc(o.title)}</h2>${o.url ? `<a href="${esc(o.url)}" target="_blank" rel="noopener">Open original listing</a>` : ""}</div><button id="x">Close</button></div>
+      <div class="bar"><label>Status <select id="st">${STATUSES.map((s) => `<option ${o.status === s ? "selected" : ""}>${s}</option>`).join("")}</select></label>
+        <label>Score <input id="sc" type="number" min="0" max="100" value="${o.score}" style="width:70px"></label>
+        <label>Company <select id="co"><option value="">-</option>${state.companies.map((c) => `<option value="${c.id}" ${o.company_id === c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label>
+        <label>Contact <select id="ct"><option value="">-</option>${state.contacts.map((c) => `<option value="${c.id}" ${o.contact_id === c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label></div>
+      <div><b>Tasks</b>${o.tasks.map((t) => `<div class="li ${t.done ? "done" : ""}"><input type="checkbox" data-tk="${t.id}" ${t.done ? "checked" : ""}><span>${esc(t.title)}</span><span class="muted">${t.due ? t.due.slice(0, 10) : ""}</span><button class="danger" data-dt="${t.id}">x</button></div>`).join("") || '<div class="muted">None</div>'}
+        <div class="bar" style="margin-top:6px"><input id="tt" placeholder="New task" style="flex:1"><input id="td" type="date"><button id="ta">Add</button></div></div>
+      <div><b>Notes</b>${o.noteList.map((n) => `<div class="note li"><span style="flex:1">${esc(n.body)}<br><span class="muted">${new Date(n.created_at).toLocaleString()}</span></span><button class="danger" data-dn="${n.id}">x</button></div>`).join("")}
+        <textarea id="nb" placeholder="Add a note"></textarea><button id="na">Save note</button></div>
+      <div><b>Documents</b>${o.documents.map((d) => `<div class="li"><a href="/api/documents/${d.id}">${esc(d.name)}</a><span class="muted">${Math.round(d.size / 1024)} KB</span><button class="danger" data-dd="${d.id}">x</button></div>`).join("") || '<div class="muted">None</div>'}
+        <input type="file" id="fu"> <span class="muted">up to 15 MB</span></div>
+      <div><button class="danger" id="del">Delete opportunity</button></div>`;
+    const re = async () => { await refreshAll(); draw(await api("/opportunities/" + id)); };
+    $("#x").onclick = () => { dlg.close(); shell(); };
+    $("#st").onchange = async (e) => { await api("/opportunities/" + id, { method: "PATCH", json: { status: e.target.value } }); };
+    $("#sc").onchange = async (e) => { await api("/opportunities/" + id, { method: "PATCH", json: { score: e.target.value } }); };
+    $("#co").onchange = async (e) => { await api("/opportunities/" + id, { method: "PATCH", json: { company_id: e.target.value || null } }); };
+    $("#ct").onchange = async (e) => { await api("/opportunities/" + id, { method: "PATCH", json: { contact_id: e.target.value || null } }); };
+    $("#ta").onclick = async () => { if (!$("#tt").value.trim()) return; await api("/tasks", { method: "POST", json: { opportunity_id: id, title: $("#tt").value.trim(), due: $("#td").value || null } }); re(); };
+    document.querySelectorAll("[data-tk]").forEach((c) => (c.onchange = async () => { await api("/tasks/" + c.dataset.tk, { method: "PATCH", json: { done: c.checked } }); re(); }));
+    document.querySelectorAll("[data-dt]").forEach((b) => (b.onclick = async () => { await api("/tasks/" + b.dataset.dt, { method: "DELETE" }); re(); }));
+    $("#na").onclick = async () => { if (!$("#nb").value.trim()) return; await api(`/opportunities/${id}/notes`, { method: "POST", json: { body: $("#nb").value } }); re(); };
+    document.querySelectorAll("[data-dn]").forEach((b) => (b.onclick = async () => { await api("/notes/" + b.dataset.dn, { method: "DELETE" }); re(); }));
+    $("#fu").onchange = async (e) => { const f = e.target.files[0]; if (!f) return; if (f.size > 15e6) return alert("File too large"); await api(`/opportunities/${id}/documents?name=${encodeURIComponent(f.name)}`, { method: "POST", raw: f }); re(); };
+    document.querySelectorAll("[data-dd]").forEach((b) => (b.onclick = async () => { if (confirm("Delete this document?")) { await api("/documents/" + b.dataset.dd, { method: "DELETE" }); re(); } }));
+    $("#del").onclick = async () => { if (confirm("Delete this opportunity and its notes, tasks?")) { await api("/opportunities/" + id, { method: "DELETE" }); dlg.close(); reload(); } };
+  };
+  draw(o); dlg.showModal();
+}
+function addOppDialog() {
+  const dlg = $("#dlg");
+  $("#dlgBody").innerHTML = `<h3>Add opportunity</h3><div class="form"><input id="t" placeholder="Title"><input id="c" placeholder="Country" value="Georgia"><input id="u" placeholder="Link (optional)"><div><button id="x">Cancel</button> <button class="primary" id="s">Save</button></div></div>`;
+  $("#x").onclick = () => dlg.close();
+  $("#s").onclick = async () => { if (!$("#t").value.trim()) return; await api("/opportunities", { method: "POST", json: { title: $("#t").value, country: $("#c").value, url: $("#u").value } }); dlg.close(); reload(); };
+  dlg.showModal();
+}
+
+/* ---------- tasks ---------- */
+function viewTasks() {
+  const today = new Date().toISOString().slice(0, 10);
+  $("#main").innerHTML = `<div class="panel"><h3>Tasks</h3><div class="bar"><input id="tt" placeholder="New task" style="min-width:280px"><input id="td" type="date"><button class="primary" id="ta">Add</button></div>
+  ${state.tasks.map((t) => `<div class="li ${t.done ? "done" : ""}"><input type="checkbox" data-tk="${t.id}" ${t.done ? "checked" : ""}><span>${esc(t.title)}</span>${t.due ? `<span class="pill ${!t.done && t.due.slice(0, 10) < today ? "bad" : ""}">${t.due.slice(0, 10)}</span>` : ""}${t.opportunity ? `<a href="#" data-op="${t.opportunity_id}">${esc(t.opportunity)}</a>` : ""}<button class="danger" data-dt="${t.id}">x</button></div>`).join("") || '<div class="muted">No tasks yet</div>'}</div>`;
+  $("#ta").onclick = async () => { if (!$("#tt").value.trim()) return; await api("/tasks", { method: "POST", json: { title: $("#tt").value.trim(), due: $("#td").value || null } }); reload(); };
+  document.querySelectorAll("[data-tk]").forEach((c) => (c.onchange = async () => { await api("/tasks/" + c.dataset.tk, { method: "PATCH", json: { done: c.checked } }); reload(); }));
+  document.querySelectorAll("[data-dt]").forEach((b) => (b.onclick = async () => { await api("/tasks/" + b.dataset.dt, { method: "DELETE" }); reload(); }));
+  document.querySelectorAll("[data-op]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); oppDialog(+a.dataset.op); }));
+}
+
+/* ---------- companies & contacts ---------- */
+function viewPeople() {
+  $("#main").innerHTML = `<div class="grid2">
+  <div class="panel"><h3>Companies</h3><div class="form"><input id="cn" placeholder="Company name"><input id="cc" placeholder="Country"><input id="cw" placeholder="Website"><button class="primary" id="cadd">Add company</button></div><hr>
+  ${state.companies.map((c) => `<div class="li"><span style="flex:1"><b>${esc(c.name)}</b> <span class="muted">${esc(c.country || "")} ${c.website ? `· <a href="${esc(c.website)}" target="_blank" rel="noopener">site</a>` : ""}</span></span><button class="danger" data-dc="${c.id}">x</button></div>`).join("") || '<div class="muted">None</div>'}</div>
+  <div class="panel"><h3>Contacts</h3><div class="form"><input id="kn" placeholder="Name"><input id="ke" placeholder="Email"><input id="kp" placeholder="Phone"><input id="kr" placeholder="Role"><select id="kc"><option value="">Company</option>${state.companies.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join("")}</select><button class="primary" id="kadd">Add contact</button></div><hr>
+  ${state.contacts.map((c) => `<div class="li"><span style="flex:1"><b>${esc(c.name)}</b> <span class="muted">${esc(c.role || "")} ${esc(c.company || "")} ${esc(c.email || "")} ${esc(c.phone || "")}</span></span><button class="danger" data-dk="${c.id}">x</button></div>`).join("") || '<div class="muted">None</div>'}</div></div>`;
+  $("#cadd").onclick = async () => { if (!$("#cn").value.trim()) return; await api("/companies", { method: "POST", json: { name: $("#cn").value, country: $("#cc").value, website: $("#cw").value } }); reload(); };
+  $("#kadd").onclick = async () => { if (!$("#kn").value.trim()) return; await api("/contacts", { method: "POST", json: { name: $("#kn").value, email: $("#ke").value, phone: $("#kp").value, role: $("#kr").value, company_id: $("#kc").value || null } }); reload(); };
+  document.querySelectorAll("[data-dc]").forEach((b) => (b.onclick = async () => { if (confirm("Delete company?")) { await api("/companies/" + b.dataset.dc, { method: "DELETE" }); reload(); } }));
+  document.querySelectorAll("[data-dk]").forEach((b) => (b.onclick = async () => { if (confirm("Delete contact?")) { await api("/contacts/" + b.dataset.dk, { method: "DELETE" }); reload(); } }));
+}
+
+/* ---------- integrations ---------- */
+function viewIntegrations() {
+  $("#main").innerHTML = `<div class="grid2"><div class="panel"><h3>Sources</h3>
+  <p class="muted">Each source is refreshed automatically on its schedule. New items land in the Pipeline as "new". Existing items and your notes are never overwritten.</p>
+  ${state.sources.map((s) => `<div class="src"><div><b>${esc(s.name)}</b> <span class="pill">${s.kind}</span><br><span class="muted">${esc(s.url).slice(0, 90)}</span><br>
+    <span class="muted">${s.total} items · every ${s.interval_hours} h · last run ${s.last_run ? new Date(s.last_run).toLocaleString() : "never"}</span><br>${s.last_status ? `<span class="pill ${/^OK/.test(s.last_status) ? "ok" : /^Error/.test(s.last_status) ? "bad" : ""}">${esc(s.last_status)}</span>` : ""}${s.running ? ' <span class="pill">running…</span>' : ""}</div>
+    <div style="display:grid;gap:6px;justify-items:end"><label><input type="checkbox" data-en="${s.id}" ${s.enabled ? "checked" : ""}> on</label>${s.kind !== "manual" ? `<button data-run="${s.id}">Refresh now</button>` : ""}<button class="danger" data-ds="${s.id}">Remove</button></div></div>`).join("")}</div>
+  <div class="panel"><h3>Add a site</h3><div class="form">
+    <input id="sn" placeholder="Name, e.g. Georgian state tenders">
+    <select id="sk"><option value="generic">Any page with a list of links (generic)</option><option value="een">EEN search page</option></select>
+    <input id="su" placeholder="Page address (https://...)"><label>Refresh every <input id="si" type="number" min="1" value="24" style="width:70px"> hours</label>
+    <button class="primary" id="sadd">Add source</button><div class="err" id="se"></div></div>
+    <p class="muted">Generic reads every link on the page that looks like a title. It suits tender and listing pages. A site with a login or a special format needs its own connector, which I can add on request.</p></div></div>`;
+  $("#sadd").onclick = async () => {
+    try { await api("/sources", { method: "POST", json: { name: $("#sn").value, kind: $("#sk").value, url: $("#su").value, interval_hours: $("#si").value } }); reload(); } catch (e) { $("#se").textContent = e.message; }
+  };
+  document.querySelectorAll("[data-en]").forEach((c) => (c.onchange = async () => { await api("/sources/" + c.dataset.en, { method: "PATCH", json: { enabled: c.checked } }); }));
+  document.querySelectorAll("[data-run]").forEach((b) => (b.onclick = async () => { await api(`/sources/${b.dataset.run}/run`, { method: "POST", json: {} }); b.textContent = "Started…"; setTimeout(reload, 8000); }));
+  document.querySelectorAll("[data-ds]").forEach((b) => (b.onclick = async () => { if (confirm("Remove this source? Its opportunities stay but lose the source link.")) { await api("/sources/" + b.dataset.ds, { method: "DELETE" }); reload(); } }));
+}
+
+start();
+</script>
+</body>
+</html>

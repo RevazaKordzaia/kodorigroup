@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: salve-crm
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: salve-crm-db
+          property: connectionString
+      - key: OWNER_EMAIL
+        sync: false
+      - key: OWNER_PASSWORD
+        sync: false
+databases:
+  - name: salve-crm-db
+    plan: free
