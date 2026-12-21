@@ -221,7 +221,7 @@ async function saveTender(src, t) {
   return r.rows[0].inserted;
 }
 const WB_KIND = { GO: "Goods", CW: "Works", CS: "Consulting", NC: "Services" };
-const WB_NEAR = ["Georgia", "Armenia", "Azerbaijan"];
+const WB_NEAR = ["Georgia", "Armenia", "Azerbaijan", "Turkiye", "Russian Federation", "Kazakhstan", "Uzbekistan"];
 const isoDay = (d) => { const x = new Date(d); return isNaN(x) ? null : x.toISOString().slice(0, 10); };
 /* World Bank: every open goods tender worldwide, and every kind in the South Caucasus */
 async function runWorldBank(src) {
@@ -243,13 +243,13 @@ async function runWorldBank(src) {
   return { seen: items.size, added };
 }
 /* TED (EU tenders): open contract notices delivered in Georgia, Armenia or Azerbaijan */
-const TED_COUNTRY = { GEO: "Georgia", ARM: "Armenia", AZE: "Azerbaijan" };
+const TED_COUNTRY = { GEO: "Georgia", ARM: "Armenia", AZE: "Azerbaijan", TUR: "Türkiye" };
 const TED_KIND = { supplies: "Goods", works: "Works", services: "Services" };
 const anyLang = (v) => [].concat((v && (v.eng || v.kat || Object.values(v)[0])) || [])[0] || "";
 async function runTED(src) {
   const since = new Date(Date.now() - 120 * 864e5).toISOString().slice(0, 10).replace(/-/g, "");
   const j = await getJson("https://api.ted.europa.eu/v3/notices/search", { method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ query: `place-of-performance IN (GEO ARM AZE) AND publication-date >= ${since} SORT BY publication-date DESC`,
+    body: JSON.stringify({ query: `place-of-performance IN (GEO ARM AZE TUR) AND publication-date >= ${since} SORT BY publication-date DESC`,
       fields: ["publication-number", "notice-title", "buyer-name", "publication-date", "deadline-receipt-tender-date-lot", "notice-type", "contract-nature", "place-of-performance"], limit: 100, scope: "ACTIVE" }) });
   const today = isoDay(Date.now());
   let seen = 0, added = 0;
@@ -358,6 +358,7 @@ async function upgrade(ownerEmail) {
       ('World Bank tenders','worldbank','https://projects.worldbank.org/en/projects-operations/procurement',12,'tenders'),
       ('TED - EU tenders for Georgia and neighbours','ted','https://ted.europa.eu/',12,'tenders')`);
   });
+  await once("near_countries", async () => { await q("UPDATE sources SET last_run=NULL WHERE kind IN ('worldbank','ted')"); });
   await once("grants_world", async () => {
     let sid = (await q("SELECT id FROM sources WHERE section='grants' AND kind='manual' ORDER BY id LIMIT 1")).rows[0]?.id;
     if (!sid) sid = (await q("INSERT INTO sources (name, kind, enabled, section) VALUES ('Grant programmes (starter list)','manual',false,'grants') RETURNING id")).rows[0].id;
@@ -443,7 +444,9 @@ api.get("/team", wrap(async (req, res) => res.json((await q(`SELECT u.id, COALES
 /* opportunities */
 api.get("/opportunities", wrap(async (req, res) => {
   const r = await q(`SELECT o.id,o.ref,o.title,o.country,o.type,o.posted::text AS posted,o.url,o.score,o.status,o.company_id,o.first_seen,
-    o.section,o.sector,o.deal_type,o.summary,o.funder,o.amount,o.deadline::text AS deadline,o.owner_id,
+    o.section,o.sector,o.deal_type,o.summary,o.funder,
+    COALESCE(o.country = 'Georgia' OR o.url LIKE 'https://ideas.dk.ge/%'
+      OR concat_ws(' ', o.title, o.summary, o.details->>'Targeted Countries') ~* '\\mgeorgia(n)?\\M|საქართველო|ქართულ', false) AS georgia,o.amount,o.deadline::text AS deadline,o.owner_id,
     COALESCE(NULLIF(u.name,''), split_part(u.email,'@',1)) AS owner, s.id AS source_id, s.name AS source, c.name AS company,
     (SELECT count(*) FROM tasks t WHERE t.opportunity_id=o.id AND NOT t.done)::int AS open_tasks,
     (SELECT count(*) FROM notes n WHERE n.opportunity_id=o.id)::int AS comments,
