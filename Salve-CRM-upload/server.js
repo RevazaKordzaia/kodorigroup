@@ -79,6 +79,7 @@ async function migrate() {
   ALTER TABLE opportunities ADD COLUMN IF NOT EXISTS parts jsonb;
   CREATE TABLE IF NOT EXISTS invites (id serial PRIMARY KEY, token_hash text UNIQUE NOT NULL, email text NOT NULL, role text NOT NULL, expires_at timestamptz NOT NULL, created_at timestamptz DEFAULT now());
   CREATE TABLE IF NOT EXISTS meta (key text PRIMARY KEY, value text);
+  ALTER TABLE invites ADD COLUMN IF NOT EXISTS pages text[];
   ALTER TABLE opportunities ADD COLUMN IF NOT EXISTS follow_up date;
   ALTER TABLE opportunities ADD COLUMN IF NOT EXISTS deal_value numeric;
   ALTER TABLE opportunities ADD COLUMN IF NOT EXISTS deal_currency text;
@@ -461,9 +462,9 @@ app.post("/api/invite/accept", wrap(async (req, res) => {
   if (throttled(req.ip)) return res.status(429).json({ error: "Too many attempts. Try again in 15 minutes." });
   const { token = "", name = "", password = "" } = req.body || {};
   if (String(password).length < 10) return res.status(400).json({ error: "Password needs at least 10 characters" });
-  const inv = (await q("DELETE FROM invites WHERE token_hash=$1 AND expires_at>now() RETURNING email, role", [sha(String(token))])).rows[0];
+  const inv = (await q("DELETE FROM invites WHERE token_hash=$1 AND expires_at>now() RETURNING email, role, pages", [sha(String(token))])).rows[0];
   if (!inv) { (fails.get(req.ip) || fails.set(req.ip, []).get(req.ip)).push(Date.now()); return res.status(400).json({ error: "This invite link is used or expired" }); }
-  await q("INSERT INTO users (email,name,pw,role) VALUES ($1,$2,$3,$4) ON CONFLICT (email) DO NOTHING", [inv.email, String(name).trim(), hashPw(String(password)), inv.role]);
+  await q("INSERT INTO users (email,name,pw,role,pages) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (email) DO NOTHING", [inv.email, String(name).trim(), hashPw(String(password)), inv.role, inv.pages]);
   res.json({ email: inv.email });
 }));
 
@@ -483,6 +484,8 @@ const dateOrNull = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(d || "") && !isNaN(Date.pa
 
 /* which pages each account may open. NULL means all; the owner always has all. */
 const PAGES = ["news", "needs", "offers", "tenders", "near", "grants", "ideas", "future", "info", "harale", "mine", "list", "tasks", "people", "team", "integrations"];
+// NULL means every page
+const pageList = (v) => { const list = v && PAGES.filter((p) => v.includes(p)); return !list || list.length === PAGES.length ? null : list; };
 const CARD_PAGES = ["needs", "offers", "grants", "tenders", "ideas", "future"];
 const has = (req, page) => req.user.role === "owner" || !req.user.pages || req.user.pages.includes(page);
 const seesCard = async (req, sql, id) => { const r = (await q(sql, [id])).rows[0]; return !r || !r.section || has(req, r.section); };
@@ -874,10 +877,11 @@ api.post("/admin/users", need("owner"), wrap(async (req, res) => {
 api.post("/admin/invites", need("owner"), wrap(async (req, res) => {
   const b = req.body || {}, email = cleanEmail(b.email);
   if (!email || !ROLES.includes(b.role)) return res.status(400).json({ error: "valid email and role required" });
+  if (b.pages !== undefined && b.pages !== null && !Array.isArray(b.pages)) return res.status(400).json({ error: "bad pages" });
   if ((await q("SELECT 1 FROM users WHERE email=$1", [email])).rows[0]) return res.status(409).json({ error: "That email already has an account" });
   const token = crypto.randomBytes(24).toString("hex");
   await q("DELETE FROM invites WHERE email=$1", [email]);
-  await q("INSERT INTO invites (token_hash,email,role,expires_at) VALUES ($1,$2,$3, now() + interval '7 days')", [sha(token), email, b.role]);
+  await q("INSERT INTO invites (token_hash,email,role,expires_at,pages) VALUES ($1,$2,$3, now() + interval '7 days', $4)", [sha(token), email, b.role, pageList(b.pages)]);
   res.json({ token });
 }));
 const notOwner = async (id) => (await q("SELECT 1 FROM users WHERE id=$1 AND role<>'owner'", [id])).rows[0];
@@ -887,8 +891,7 @@ api.patch("/admin/users/:id", need("owner"), wrap(async (req, res) => {
   if (b.role !== undefined) { if (!ROLES.includes(b.role)) return res.status(400).json({ error: "bad role" }); await q("UPDATE users SET role=$2 WHERE id=$1", [id, b.role]); }
   if (b.pages !== undefined) {
     if (b.pages !== null && !Array.isArray(b.pages)) return res.status(400).json({ error: "bad pages" });
-    const list = b.pages && PAGES.filter((p) => b.pages.includes(p));
-    await q("UPDATE users SET pages=$2 WHERE id=$1", [id, !list || list.length === PAGES.length ? null : list]);
+    await q("UPDATE users SET pages=$2 WHERE id=$1", [id, pageList(b.pages)]);
   }
   if (b.password !== undefined) {
     if (String(b.password).length < 10) return res.status(400).json({ error: "Password needs at least 10 characters" });
