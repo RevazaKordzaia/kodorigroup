@@ -270,8 +270,10 @@ async function bootstrap() {
   await upgrade(email);
 }
 
+const GITA_URL = "https://grants.gov.ge/en/Grants?call=271";
+const GITA_NOTE = "Second-batch applications through the accelerators have closed (Startupbootcamp 27 November, Plug and Play 11 December 2026). Watch for the next batch.";
 const GRANTS = [
-  ["GITA Innovative Startup Acceleration Program", "GITA", "GEL 50,000 / 150,000 (later stages)", "2026-06-14", "https://gita.gov.ge/en/programs/innovative-startup-acceleration-program-ELHEpPuv9", "The 2026 call listed 14 June 2026 as its deadline. Watch for the next call."],
+  ["GITA Innovative Startup Acceleration Program", "GITA", "GEL 50,000 / 150,000 (later stages)", "2026-12-11", GITA_URL, GITA_NOTE],
   ["GITA regional innovation grants", "GITA", "Up to GEL 25,000", null, "https://cu.edu.ge/en/innovation-and-enterpreneurship-center/ongoing-projects-ie-center/ongoing/gita-regional-pre-acceleration-program", "Regional grant competition linked to a pre-acceleration program, outside Tbilisi."],
   ["EU4Business support for Georgian SMEs", "European Union", "Varies", null, "https://eu4georgia.eu/?p=76066", "Overview of EU-backed loans, advice and programmes for small businesses."],
   ["EBRD Advice for Small Businesses", "EBRD / EU", "Subsidised consultancy", null, "https://euneighbourseast.eu/news/explainers/ten-ways-to-boost-your-business-in-georgia/", "Consultancy support rather than a cash grant."],
@@ -292,6 +294,10 @@ async function upgrade(ownerEmail) {
   await once("ideas_source", async () => {
     if (!(await q("SELECT 1 FROM sources WHERE kind='ideas'")).rows[0])
       await q("INSERT INTO sources (name, kind, url, interval_hours) VALUES ('ideas.dk.ge - Kenchadze business ideas','ideas','https://ideas.dk.ge/',12)");
+  });
+  await once("gita_link", async () => {
+    await q(`UPDATE opportunities SET url=$1, summary=$2, deadline='2026-12-11', updated_at=now()
+      WHERE url='https://gita.gov.ge/en/programs/innovative-startup-acceleration-program-ELHEpPuv9'`, [GITA_URL, GITA_NOTE]);
   });
   await once("grants_seed", async () => {
     const sid = (await q("INSERT INTO sources (name, kind, enabled, section) VALUES ('Grant programmes (starter list)','manual',false,'grants') RETURNING id")).rows[0].id;
