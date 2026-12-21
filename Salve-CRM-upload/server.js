@@ -31,7 +31,7 @@ const SESSION_DAYS = 14;
 async function auth(req, res, next) {
   const sid = parseCookies(req).sid;
   if (sid) {
-    const r = await q("SELECT u.id, u.email, u.name, u.role, u.pages FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.id=$1 AND s.expires_at>now()", [sid]);
+    const r = await q("SELECT u.id, u.email, u.name, u.role, u.pages FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.id=$1 AND s.expires_at>now()", [sha(sid)]);
     if (r.rows[0]) { req.user = r.rows[0]; return next(); }
   }
   res.status(401).json({ error: "login required" });
@@ -40,6 +40,11 @@ async function auth(req, res, next) {
 /* simple login throttle: 8 failures per 15 min per IP */
 const fails = new Map();
 const throttled = (ip) => { const a = (fails.get(ip) || []).filter((t) => Date.now() - t < 900000); fails.set(ip, a); return a.length >= 8; };
+
+const tries = (key) => (fails.get(key) || fails.set(key, []).get(key));
+const locked = (key, max) => { const a = tries(key).filter((t) => Date.now() - t < 900000); fails.set(key, a); return a.length >= max; };
+// compared against when the email is unknown, so both cases take the same time
+const NO_USER = hashPw(crypto.randomBytes(16).toString("hex"));
 
 /* ---------- schema ---------- */
 async function migrate() {
@@ -431,10 +436,19 @@ const app = express();
 app.disable("x-powered-by");
 app.set("trust proxy", 1);
 app.use(express.json({ limit: "1mb" }));
+// only the scripts written inside our own pages may run
+const SCRIPTS = ["index.html", "install.html"].flatMap((f) => [...fs.readFileSync(path.join(__dirname, "public", f), "utf8").replace(/\r\n/g, "\n").matchAll(/<script>([\s\S]*?)<\/script>/g)]
+  .map((m) => `'sha256-${crypto.createHash("sha256").update(m[1]).digest("base64")}'`));
+const CSP = `default-src 'self'; script-src ${SCRIPTS.join(" ")}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`;
+const host = (o) => { try { return new URL(o).host; } catch { return null; } };
+app.disable("x-powered-by");
 app.use((req, res, next) => {
-  res.set({ "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "same-origin" });
+  res.set({ "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "same-origin", "Content-Security-Policy": CSP,
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()", "Cross-Origin-Opener-Policy": "same-origin" });
+  if (req.secure) res.set("Strict-Transport-Security", "max-age=31536000");
+  if (req.path.startsWith("/api")) res.set("Cache-Control", "no-store");
   if (req.method !== "GET" && req.method !== "HEAD") {
-    const o = req.headers.origin; if (o && new URL(o).host !== req.headers.host) return res.status(403).json({ error: "bad origin" });
+    const o = req.headers.origin; if (o && host(o) !== req.headers.host) return res.status(403).json({ error: "bad origin" });
   }
   next();
 });
@@ -444,15 +458,18 @@ app.post("/api/login", wrap(async (req, res) => {
   const ip = req.ip;
   if (throttled(ip)) return res.status(429).json({ error: "Too many attempts. Try again in 15 minutes." });
   const { email = "", password = "" } = req.body || {};
+  const who = "acct:" + String(email).trim().toLowerCase().slice(0, 200);
+  if (locked(who, 15)) return res.status(429).json({ error: "Too many attempts. Try again in 15 minutes." });
   const u = (await q("SELECT * FROM users WHERE email=$1", [String(email).trim().toLowerCase()])).rows[0];
-  if (!u || !checkPw(String(password), u.pw)) { (fails.get(ip) || fails.set(ip, []).get(ip)).push(Date.now()); return res.status(401).json({ error: "Wrong email or password" }); }
+  const good = checkPw(String(password), u ? u.pw : NO_USER);
+  if (!u || !good) { tries(ip).push(Date.now()); tries(who).push(Date.now()); return res.status(401).json({ error: "Wrong email or password" }); }
   const sid = crypto.randomBytes(32).toString("hex");
-  await q("INSERT INTO sessions (id, user_id, expires_at) VALUES ($1,$2, now() + ($3 || ' days')::interval)", [sid, u.id, SESSION_DAYS]);
+  await q("INSERT INTO sessions (id, user_id, expires_at) VALUES ($1,$2, now() + ($3 || ' days')::interval)", [sha(sid), u.id, SESSION_DAYS]);
   res.set("Set-Cookie", `sid=${sid}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${SESSION_DAYS * 86400}${req.secure ? "; Secure" : ""}`);
   res.json({ email: u.email });
 }));
 app.post("/api/logout", wrap(async (req, res) => {
-  const sid = parseCookies(req).sid; if (sid) await q("DELETE FROM sessions WHERE id=$1", [sid]);
+  const sid = parseCookies(req).sid; if (sid) await q("DELETE FROM sessions WHERE id=$1", [sha(sid)]);
   res.set("Set-Cookie", "sid=; Path=/; Max-Age=0"); res.json({ ok: true });
 }));
 app.get("/healthz", (_, res) => res.send("ok"));
@@ -505,6 +522,17 @@ const CARD_OF = {
   tasks: "SELECT o.section FROM tasks x JOIN opportunities o ON o.id=x.opportunity_id WHERE x.id=$1",
   documents: "SELECT o.section FROM documents x JOIN opportunities o ON o.id=x.opportunity_id WHERE x.id=$1",
 };
+api.post("/me/password", wrap(async (req, res) => {
+  const { current = "", password = "" } = req.body || {}, key = "pw:" + req.user.id;
+  if (locked(key, 8)) return res.status(429).json({ error: "Too many attempts. Try again in 15 minutes." });
+  const me = (await q("SELECT pw FROM users WHERE id=$1", [req.user.id])).rows[0];
+  if (!checkPw(String(current), me.pw)) { tries(key).push(Date.now()); return res.status(400).json({ error: "The current password is wrong" }); }
+  if (String(password).length < 10) return res.status(400).json({ error: "Password needs at least 10 characters" });
+  await q("UPDATE users SET pw=$2 WHERE id=$1", [req.user.id, hashPw(String(password))]);
+  // every other phone and computer is signed out
+  await q("DELETE FROM sessions WHERE user_id=$1 AND id<>$2", [req.user.id, sha(parseCookies(req).sid)]);
+  res.json({ ok: true });
+}));
 const blocked = (res) => res.status(403).json({ error: "You don't have permission for this" });
 for (const [root, sql] of Object.entries(CARD_OF)) api.use(`/${root}/:id`, (req, res, next) =>
   seesCard(req, sql, parseInt(req.params.id, 10) || 0).then((ok) => (ok ? next() : blocked(res))).catch(next));
@@ -918,6 +946,8 @@ api.delete("/admin/users/:id", need("owner"), wrap(async (req, res) => {
 
 app.get("/install", (req, res) => res.sendFile(path.join(__dirname, "public", "install.html")));
 app.use(express.static(path.join(__dirname, "public")));
+// a bad request never shows code or file paths
+app.use((e, req, res, next) => { console.error(e.message); if (res.headersSent) return next(e); res.status(e.status || 500).json({ error: "bad request" }); });
 
 bootstrap().then(() => {
   app.listen(PORT, () => console.log("CRM listening on", PORT));
