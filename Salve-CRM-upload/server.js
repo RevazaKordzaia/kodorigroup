@@ -82,6 +82,7 @@ async function migrate() {
   ALTER TABLE opportunities ADD COLUMN IF NOT EXISTS follow_up date;
   ALTER TABLE opportunities ADD COLUMN IF NOT EXISTS deal_value numeric;
   ALTER TABLE opportunities ADD COLUMN IF NOT EXISTS deal_currency text;
+  CREATE TABLE IF NOT EXISTS venues (id serial PRIMARY KEY, name text NOT NULL, district text, address text, contact text, phone text, product text, stage text NOT NULL DEFAULT 'to visit', next_date date, notes text, created_at timestamptz DEFAULT now());
   `);
 }
 
@@ -300,7 +301,7 @@ async function alertText() {
     AND first_seen > now() - interval '7 days' AND (deadline IS NULL OR deadline >= current_date) ORDER BY score DESC, id DESC LIMIT 8`)).rows;
   const due = (await q("SELECT count(*)::int AS n FROM opportunities WHERE follow_up <= current_date AND status NOT IN ('won','lost','ignored')")).rows[0].n;
   return ["KODORIGROUP weekly", fresh.length ? "New good cards this week:" : "No new good cards this week.",
-    ...fresh.map((o) => `${o.score} - ${o.country || "?"}: ${o.title.slice(0, 140)}`), `People to contact today: ${due}`, process.env.RENDER_EXTERNAL_URL || ""].join("\n").trim();
+    ...fresh.map((o) => `${o.score} - ${o.country || "?"}: ${o.title.slice(0, 140)}`), `People to contact today: ${due}`, `Harale places to contact today: ${(await q("SELECT count(*)::int AS n FROM venues WHERE next_date <= current_date AND stage <> 'no'")).rows[0].n}`, process.env.RENDER_EXTERNAL_URL || ""].join("\n").trim();
 }
 async function sendTelegram(text) {
   /* the address holds the secret token, so errors must never include it */
@@ -504,6 +505,41 @@ api.post("/alerts/test", need("owner"), wrap(async (req, res) => {
   if (!tgReady()) return res.status(400).json({ error: "Telegram is not set up yet" });
   try { await sendTelegram(await alertText()); } catch (e) { return res.status(400).json({ error: e.message }); }
   res.json({ ok: true });
+}));
+
+/* Harale: bars and restaurants */
+const STAGES = ["to visit", "visited", "tasting", "negotiating", "selling", "no"];
+const VENUE_TEXT = ["name", "district", "address", "contact", "phone", "product", "notes"];
+function venueFields(b) {
+  const out = {};
+  for (const k of VENUE_TEXT) if (b[k] !== undefined) out[k] = String(b[k] ?? "").trim().slice(0, k === "notes" ? 4000 : 200);
+  if (STAGES.includes(b.stage)) out.stage = b.stage;
+  if (b.next_date !== undefined) out.next_date = dateOrNull(b.next_date);
+  return out;
+}
+api.get("/venues", wrap(async (req, res) => res.json((await q("SELECT *, next_date::text AS next_date FROM venues ORDER BY venues.next_date NULLS LAST, name")).rows)));
+api.post("/venues", wrap(async (req, res) => {
+  const f = venueFields(req.body || {}); if (!f.name) return res.status(400).json({ error: "name required" });
+  const k = Object.keys(f);
+  res.json((await q(`INSERT INTO venues (${k.join(",")}) VALUES (${k.map((_, i) => "$" + (i + 1))}) RETURNING id`, Object.values(f))).rows[0]);
+}));
+api.patch("/venues/:id", wrap(async (req, res) => {
+  const f = venueFields(req.body || {}), k = Object.keys(f);
+  if (f.name === "") return res.status(400).json({ error: "name required" });
+  if (k.length) await q(`UPDATE venues SET ${k.map((c, i) => `${c}=$${i + 1}`)} WHERE id=$${k.length + 1}`, [...Object.values(f), +req.params.id]);
+  res.json({ ok: true });
+}));
+api.delete("/venues/:id", need("manager"), wrap(async (req, res) => { await q("DELETE FROM venues WHERE id=$1", [+req.params.id]); res.json({ ok: true }); }));
+/* calendar file, so the phone itself does the reminding at 09:00 on the day */
+api.get("/venues/:id/calendar.ics", wrap(async (req, res) => {
+  const v = (await q("SELECT id, name, address, phone, next_date::text AS next_date FROM venues WHERE id=$1", [+req.params.id])).rows[0];
+  if (!v || !v.next_date) return res.status(404).json({ error: "no date set" });
+  const ics = (s) => String(s || "").replace(/\\/g, "\\\\").replace(/\r?\n|\r/g, "\\n").replace(/([;,])/g, "\\$1");
+  const day = v.next_date.replace(/-/g, "");
+  res.set({ "Content-Type": "text/calendar; charset=utf-8", "Content-Disposition": `inline; filename="harale-${v.id}.ics"` });
+  res.send(["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//KODORIGROUP//CRM//EN", "BEGIN:VEVENT", `UID:venue-${v.id}-${day}@kodorigroup`, `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g, "")}`,
+    `DTSTART;VALUE=DATE:${day}`, `SUMMARY:${ics("Harale: contact " + v.name)}`, `LOCATION:${ics(v.address)}`, `DESCRIPTION:${ics(v.phone)}`,
+    "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Harale", "TRIGGER:PT9H", "END:VALARM", "END:VEVENT", "END:VCALENDAR", ""].join("\r\n"));
 }));
 
 /* points behind a score. Exact when they add up; otherwise only what helps or hurts is shown, never invented numbers. */

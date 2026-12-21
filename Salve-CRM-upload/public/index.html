@@ -202,7 +202,7 @@ async function refreshAll() {
 const reload = async () => { await refreshAll(); shell(); };
 
 /* ---------- shell ---------- */
-const TABS = () => [["news", "News"], ["needs", "Needs (buyers)"], ["offers", "Offers & franchises"], ["tenders", "Tenders"], ["near", "Neighbours"], ["grants", "Grants"], ["ideas", "Ideas & research"], ["future", "Business ideas"], ["info", "Info"], ["mine", "My pipeline"], ["list", "All opportunities"], ["tasks", "Tasks"], ["people", "Companies & contacts"], ["team", "Team"], ["integrations", "Integrations"], ...(can("owner") ? [["admin", "Admin"]] : [])];
+const TABS = () => [["news", "News"], ["needs", "Needs (buyers)"], ["offers", "Offers & franchises"], ["tenders", "Tenders"], ["near", "Neighbours"], ["grants", "Grants"], ["ideas", "Ideas & research"], ["future", "Business ideas"], ["info", "Info"], ["harale", "Harale"], ["mine", "My pipeline"], ["list", "All opportunities"], ["tasks", "Tasks"], ["people", "Companies & contacts"], ["team", "Team"], ["integrations", "Integrations"], ...(can("owner") ? [["admin", "Admin"]] : [])];
 function shell() {
   $("#app").innerHTML = `<div class="shell"><aside><div class="top"><h1><img class="logo" src="/logo.svg" alt="">KODORIGROUP</h1><button id="menu" aria-expanded="false">Menu ☰</button></div><nav>${TABS().map(([k, n]) => `<button data-t="${k}" class="${state.tab === k ? "on" : ""}">${n}</button>`).join("")}</nav>
     <div class="who"><span class="muted">${esc(state.me.name || state.me.email)} · ${esc(state.me.role)}</span>${langButton()}<button id="out">Sign out</button></div></aside><main id="main"></main></div>`;
@@ -210,7 +210,7 @@ function shell() {
   bindLang(shell);
   $("#menu").onclick = () => $("#menu").setAttribute("aria-expanded", $("aside").classList.toggle("open"));
   $("#out").onclick = async () => { await api("/logout", { method: "POST", json: {} }); state.me = null; renderLogin(); };
-  ({ news: () => viewCards(null), needs: () => viewCards("needs"), offers: () => viewCards("offers"), tenders: () => viewCards("tenders"), near: viewNear, ideas: () => viewCards("ideas"), grants: () => viewCards("grants"), future: () => viewCards("future"), info: viewInfo, mine: viewMine, list: viewList, tasks: viewTasks, people: viewPeople, team: viewTeam, integrations: viewIntegrations, admin: viewAdmin })[state.tab]();
+  ({ news: () => viewCards(null), needs: () => viewCards("needs"), offers: () => viewCards("offers"), tenders: () => viewCards("tenders"), near: viewNear, ideas: () => viewCards("ideas"), grants: () => viewCards("grants"), future: () => viewCards("future"), info: viewInfo, harale: viewHarale, mine: viewMine, list: viewList, tasks: viewTasks, people: viewPeople, team: viewTeam, integrations: viewIntegrations, admin: viewAdmin })[state.tab]();
 }
 
 /* ---------- card look ---------- */
@@ -367,6 +367,53 @@ function viewInfo() {
   const d = INFO[lang] || INFO.en;
   $("#main").innerHTML = `<div translate="no" style="max-width:820px"><h2>${d.title}</h2><p>${d.intro}</p>${d.parts.map(([h, items]) => `<div class="box" style="margin-bottom:14px"><h3 style="margin-top:0">${h}</h3><ul style="margin-bottom:0;padding-left:20px">${items.map((x) => `<li style="margin-bottom:6px">${x}</li>`).join("")}</ul></div>`).join("")}
     <h3>${d.links}</h3><div class="bar">${INFO_LINKS.map(([n, u]) => `<a class="chip" href="${u}" target="_blank" rel="noopener">${n} ↗</a>`).join("")}</div></div>`;
+}
+
+/* ---------- Harale: bars and restaurants ---------- */
+const HA = {
+  en: { intro: "Bars and restaurants for Harale vodka and gin.", all: "All", add: "Add a place", name: "Name of the bar or restaurant", district: "District", address: "Address", contact: "Contact person", phone: "Phone", product: "Product", notes: "Notes", save: "Save", next: "Next contact", cal: "Add to phone calendar", map: "Map", call: "Call", del: "Delete", ask: "Delete this place?", empty: "No places yet. Add the first one.", due: "Contact today", stages: { "to visit": "To visit", visited: "Visited", tasting: "Tasting", negotiating: "Negotiating", selling: "Selling", no: "Not now" }, products: ["Vodka and gin", "Vodka", "Gin"] },
+  ka: { intro: "ბარები და რესტორნები Harale-ს არაყისა და ჯინისთვის.", all: "ყველა", add: "ადგილის დამატება", name: "ბარის ან რესტორნის სახელი", district: "უბანი", address: "მისამართი", contact: "საკონტაქტო პირი", phone: "ტელეფონი", product: "პროდუქტი", notes: "შენიშვნები", save: "შენახვა", next: "შემდეგი კონტაქტი", cal: "ტელეფონის კალენდარში", map: "რუკა", call: "დარეკვა", del: "წაშლა", ask: "წავშალოთ ეს ადგილი?", empty: "ჯერ ადგილები არ არის. დაამატეთ პირველი.", due: "დღეს დასაკავშირებელი", stages: { "to visit": "სანახავი", visited: "ნანახი", tasting: "დეგუსტაცია", negotiating: "მოლაპარაკება", selling: "იყიდება", no: "ჯერ არა" }, products: ["არაყი და ჯინი", "არაყი", "ჯინი"] },
+};
+const PRODUCTS = ["Vodka and gin", "Vodka", "Gin"];
+async function viewHarale() {
+  const venues = await api("/venues");
+  if (state.tab !== "harale") return;
+  const d = HA[lang] || HA.en, edit = can("member") ? "" : "disabled";
+  const opts = (list, val) => list.map(([v, n]) => `<option value="${esc(v)}" ${v === val ? "selected" : ""}>${esc(n)}</option>`).join("");
+  const stages = Object.entries(d.stages), products = PRODUCTS.map((p, i) => [p, d.products[i]]);
+  const isDue = (v) => v.next_date && v.next_date <= today() && v.stage !== "no";
+  const rows = venues.filter((v) => !state.stage || v.stage === state.stage);
+  const tab = (k, n, c) => `<button data-stage="${k}" class="${(state.stage || "") === k ? "primary" : ""}">${n} (${c})</button>`;
+  const field = (v, k, extra = "") => `<label style="display:block">${d[k]}<input data-v="${k}" value="${esc(v[k])}" ${extra} ${edit} style="width:100%"></label>`;
+  $("#main").innerHTML = `<div translate="no"><h2>Harale</h2><p class="muted">${d.intro}</p>
+    ${venues.some(isDue) ? `<p><span class="chip l">${d.due}: ${venues.filter(isDue).length}</span></p>` : ""}
+    <div class="bar">${tab("", d.all, venues.length)}${stages.map(([k, n]) => tab(k, n, venues.filter((v) => v.stage === k).length)).join("")}</div>
+    ${can("member") ? `<details class="box" style="margin-bottom:14px" ${venues.length ? "" : "open"}><summary><b>+ ${d.add}</b></summary><div class="form" style="display:grid;gap:8px;margin-top:10px">
+      ${["name", "district", "address", "contact", "phone"].map((k) => `<input id="h-${k}" placeholder="${d[k]}">`).join("")}<select id="h-product">${opts(products, PRODUCTS[0])}</select>
+      <button class="primary" id="h-save">${d.save}</button><div class="err" id="h-err"></div></div></details>` : ""}
+    <div class="grid2">${rows.map((v) => `<div class="box" data-venue="${v.id}" style="display:grid;gap:8px;min-width:0">
+      <div class="head"><div class="meta"><b style="overflow-wrap:anywhere">${esc(v.name)}</b><div class="muted">${esc([v.district, v.address].filter(Boolean).join(" · "))}</div></div>${isDue(v) ? `<span class="chip l">${d.due}</span>` : ""}</div>
+      <div class="bar" style="margin:0"><select data-v="stage" ${edit}>${opts(stages, v.stage)}</select><select data-v="product" ${edit}>${opts(products, v.product)}</select></div>
+      <label>${d.next} <input type="date" data-v="next_date" value="${v.next_date || ""}" ${edit}></label>
+      ${field(v, "contact")}${field(v, "phone", 'type="tel"')}
+      <label style="display:block">${d.notes}<textarea data-v="notes" rows="2" style="width:100%" ${edit}>${esc(v.notes)}</textarea></label>
+      <div class="bar" style="margin:0">${v.next_date ? `<a class="chip" href="/api/venues/${v.id}/calendar.ics" target="_blank">${d.cal}</a>` : ""}<a class="chip" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([v.name, v.address, v.district, "Tbilisi"].filter(Boolean).join(", "))}" target="_blank" rel="noopener">${d.map}</a>
+      ${v.phone ? `<a class="chip" href="tel:${esc(v.phone.replace(/[^+\d]/g, ""))}">${d.call}</a>` : ""}${can("manager") ? `<button class="danger" data-vdel>${d.del}</button>` : ""}</div></div>`).join("") || `<div class="box">${d.empty}</div>`}</div></div>`;
+  $$("[data-stage]").forEach((b) => (b.onclick = () => { state.stage = b.dataset.stage; viewHarale(); }));
+  if ($("#h-save")) $("#h-save").onclick = async () => {
+    const json = Object.fromEntries(["name", "district", "address", "contact", "phone", "product"].map((k) => [k, $("#h-" + k).value]));
+    if (!json.name.trim()) return $("#h-name").focus();
+    try { await api("/venues", { method: "POST", json }); state.stage = ""; viewHarale(); } catch (e) { $("#h-err").textContent = e.message; }
+  };
+  $$("[data-venue]").forEach((box) => {
+    const id = box.dataset.venue;
+    box.querySelectorAll("[data-v]").forEach((el) => (el.onchange = async () => {
+      await api("/venues/" + id, { method: "PATCH", json: { [el.dataset.v]: el.value } });
+      if (["stage", "next_date", "phone"].includes(el.dataset.v)) viewHarale();
+    }));
+    const del = box.querySelector("[data-vdel]");
+    if (del) del.onclick = async () => { if (confirm(d.ask)) { await api("/venues/" + id, { method: "DELETE" }); viewHarale(); } };
+  });
 }
 
 /* ---------- my pipeline ---------- */
