@@ -4,57 +4,70 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Salve Space CRM</title>
+<title>KODORIGROUP</title>
 <style>
-  :root { --ink:#1d2433; --muted:#667085; --line:#e1e5ec; --bg:#f6f7fa; --acc:#1a56b0; }
+  :root { --ink:#1d2433; --muted:#5d6678; --bg:#fff8ec; --green:#b9efb0; --yellow:#ffe680; --orange:#ffc38a; --lilac:#ddccff; --blue:#bfe2ff; --pink:#ffc9dc; }
   * { box-sizing:border-box; }
-  body { margin:0; font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; color:var(--ink); background:var(--bg); }
-  a { color:var(--acc); }
-  button, input, select, textarea { font:inherit; }
-  button { cursor:pointer; padding:6px 12px; border:1px solid var(--line); background:#fff; border-radius:8px; }
-  button.primary { background:var(--acc); color:#fff; border-color:var(--acc); }
+  body { margin:0; font:14px/1.45 "Nunito",system-ui,-apple-system,Segoe UI,Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  a { color:#1a56b0; }
+  button, input, select, textarea { font:inherit; color:var(--ink); }
+  button { cursor:pointer; padding:6px 12px; border:2px solid var(--ink); background:#fff; border-radius:12px; box-shadow:2px 2px 0 var(--ink); font-weight:600; }
+  button:active { transform:translate(2px,2px); box-shadow:none; }
+  button.primary { background:var(--yellow); }
   button.danger { color:#b42318; }
-  input, select, textarea { padding:7px 10px; border:1px solid var(--line); border-radius:8px; background:#fff; max-width:100%; }
+  input, select, textarea { padding:7px 10px; border:2px solid var(--ink); border-radius:10px; background:#fff; max-width:100%; }
   textarea { width:100%; min-height:70px; }
-  header { display:flex; align-items:center; gap:18px; padding:10px 20px; background:#fff; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5; flex-wrap:wrap; }
-  header b { font-size:16px; }
-  nav { display:flex; gap:4px; flex-wrap:wrap; }
-  nav button { border:0; background:none; padding:6px 12px; border-radius:8px; }
-  nav button.on { background:#e8effb; color:var(--acc); font-weight:600; }
-  .sp { flex:1; }
-  main { padding:20px; max-width:1500px; margin:0 auto; }
-  .login { max-width:340px; margin:12vh auto; background:#fff; padding:28px; border:1px solid var(--line); border-radius:14px; display:grid; gap:12px; }
-  .login h1 { margin:0; font-size:22px; }
-  .err { color:#b42318; min-height:18px; }
-  .bar { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px; align-items:center; }
+  .shell { display:grid; grid-template-columns:220px minmax(0,1fr); min-height:100vh; }
+  aside { background:var(--blue); border-right:3px solid var(--ink); padding:16px 12px; position:sticky; top:0; height:100vh; overflow:auto; display:flex; flex-direction:column; gap:6px; }
+  aside h1 { font-size:19px; margin:0 0 10px; letter-spacing:.04em; }
+  aside nav { display:flex; flex-direction:column; gap:6px; }
+  aside nav button { text-align:left; box-shadow:none; border-color:transparent; background:none; }
+  aside nav button.on { background:#fff; border-color:var(--ink); box-shadow:3px 3px 0 var(--ink); }
+  .who { margin-top:auto; display:grid; gap:6px; word-break:break-word; }
+  main { padding:22px; min-width:0; }
+  main h2 { margin:0 0 12px; }
+  .bar { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px; align-items:center; }
   .muted { color:var(--muted); }
-  .board { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(250px,1fr); gap:12px; overflow-x:auto; align-items:start; padding-bottom:10px; }
-  .colm { background:#eceff4; border-radius:12px; padding:10px; min-height:120px; }
-  .colm h3 { margin:0 0 8px; font-size:13px; text-transform:uppercase; letter-spacing:.04em; display:flex; justify-content:space-between; }
-  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-bottom:8px; cursor:pointer; }
-  .card:hover { border-color:#9db4dc; }
-  .card .t { font-weight:600; margin:2px 0; }
-  .sc { display:inline-block; min-width:28px; text-align:center; font-weight:700; border-radius:6px; padding:0 6px; }
-  .sc.hi { background:#d9f0df; } .sc.mid { background:#dce9fb; } .sc.lo { background:#eceef2; }
-  .wrap { overflow:auto; background:#fff; border:1px solid var(--line); border-radius:12px; max-height:72vh; }
+  .err { color:#b42318; min-height:18px; }
+  .box { background:#fff; border:3px solid var(--ink); border-radius:18px; box-shadow:5px 5px 0 var(--ink); padding:16px; }
+  .login { max-width:360px; margin:12vh auto; display:grid; gap:12px; }
+  .login h1 { margin:0; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:14px; margin-bottom:16px; }
+  .stats div { border:3px solid var(--ink); border-radius:16px; padding:10px 14px; box-shadow:4px 4px 0 var(--ink); background:#fff; }
+  .stats b { font-size:26px; display:block; }
+  .cards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; }
+  .card { border:3px solid var(--ink); border-radius:20px; box-shadow:5px 5px 0 var(--ink); padding:14px; cursor:pointer; background:#fff; display:flex; flex-direction:column; gap:8px; overflow-wrap:anywhere; }
+  .card:hover { transform:translate(-1px,-2px); box-shadow:7px 8px 0 var(--ink); }
+  .g { background:var(--green); } .y { background:var(--yellow); } .o { background:var(--orange); } .l { background:var(--lilac); } .n { background:var(--blue); }
+  .head { display:flex; gap:10px; align-items:center; }
+  .head .meta { flex:1; min-width:0; }
+  .score { font-size:24px; font-weight:800; text-align:center; line-height:1; }
+  .score small { display:block; font-size:11px; font-weight:700; }
+  .card .t { font-weight:800; font-size:15px; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; }
+  .chip { border:2px solid var(--ink); background:#fff; border-radius:999px; padding:0 9px; font-size:12px; font-weight:700; }
+  .cm { background:#fff; border:2px solid var(--ink); border-radius:12px; padding:5px 9px; font-size:12px; }
+  .foot { display:flex; gap:8px; align-items:center; margin-top:auto; flex-wrap:wrap; }
+  .foot span { flex:1; }
+  .board { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(260px,1fr); gap:14px; overflow-x:auto; align-items:start; padding:4px 8px 14px 2px; }
+  .colm { border:3px solid var(--ink); border-radius:18px; padding:10px; display:flex; flex-direction:column; gap:12px; min-height:140px; }
+  .colm h3 { margin:0; text-transform:uppercase; font-size:13px; display:flex; justify-content:space-between; }
+  .wrap { overflow:auto; max-height:72vh; padding:0; }
   table { border-collapse:collapse; width:100%; }
-  th, td { text-align:left; padding:8px 12px; border-bottom:1px solid var(--line); vertical-align:top; }
-  th { position:sticky; top:0; background:#f3f5f8; font-size:12px; white-space:nowrap; }
-  tr.row { cursor:pointer; } tr.row:hover td { background:#f8fafc; }
-  .grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:16px; }
-  .panel { background:#fff; border:1px solid var(--line); border-radius:12px; padding:16px; }
-  .panel h3 { margin:0 0 10px; }
+  th, td { text-align:left; padding:8px 12px; border-bottom:2px solid #e8e2d4; vertical-align:top; }
+  th { position:sticky; top:0; background:#fff; }
+  tr.row { cursor:pointer; }
+  .grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:20px; align-items:start; }
   .form { display:grid; gap:8px; }
-  .src { display:grid; grid-template-columns:1fr auto; gap:6px 14px; padding:12px 0; border-bottom:1px solid var(--line); }
-  .src:last-child { border:0; }
-  .pill { display:inline-block; padding:1px 8px; border-radius:999px; font-size:12px; background:#eef1f6; }
-  .pill.ok { background:#d9f0df; } .pill.bad { background:#fde4e1; }
-  dialog { border:0; border-radius:14px; padding:0; width:min(720px,94vw); box-shadow:0 20px 60px rgba(0,0,0,.25); }
-  dialog::backdrop { background:rgba(20,30,50,.4); }
-  .dlg { padding:20px; display:grid; gap:12px; max-height:86vh; overflow:auto; }
-  .li { display:flex; gap:8px; align-items:center; padding:4px 0; }
-  .li.done span { text-decoration:line-through; color:var(--muted); }
-  .note { background:#f6f7fa; border-radius:8px; padding:8px 10px; }
+  .li { display:flex; gap:8px; align-items:center; padding:6px 0; flex-wrap:wrap; }
+  .li.done .tx { text-decoration:line-through; color:var(--muted); }
+  dialog { border:3px solid var(--ink); border-radius:20px; padding:0; width:min(780px,95vw); box-shadow:8px 8px 0 var(--ink); color:var(--ink); background:var(--bg); }
+  dialog::backdrop { background:rgba(20,30,50,.45); }
+  .dlg { padding:20px; display:grid; gap:16px; max-height:88vh; overflow:auto; overflow-wrap:anywhere; }
+  .sec { background:#fff; border:2px solid var(--ink); border-radius:14px; padding:12px; }
+  .sec h4 { margin:0 0 8px; }
+  @media (max-width:980px) { .cards { grid-template-columns:1fr; } }
+  @media (max-width:720px) { .shell { display:block; } aside { position:static; height:auto; border-right:0; border-bottom:3px solid var(--ink); } aside nav { flex-direction:row; flex-wrap:wrap; } main { padding:14px; } }
 </style>
 </head>
 <body>
@@ -62,10 +75,14 @@
 <dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
 <script>
 const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const link = (u) => (/^https?:\/\//i.test(u || "") ? u : "");
 const STATUSES = ["new", "interested", "contacted", "negotiating", "won", "lost", "ignored"];
 const TYPES = { B: "Business", R: "Research", T: "Technology" };
-let state = { me: null, tab: "board", opps: [], tasks: [], companies: [], contacts: [], sources: [], f: { q: "", type: "", min: 0, status: "" } };
+const SECTION = { needs: "Needs (buyers)", offers: "Offers & franchises", grants: "Grants" };
+const NOFILTER = { q: "", source: "", country: "", type: "", sector: "", deal: "", status: "", owner: "", min: 0, days: 0, tasks: false, sort: "score" };
+let state = { me: null, tab: "news", opps: [], tasks: [], companies: [], contacts: [], sources: [], team: [], f: { ...NOFILTER }, shown: 40 };
 
 async function api(path, opts = {}) {
   const o = { method: opts.method || "GET", headers: {} };
@@ -77,71 +94,146 @@ async function api(path, opts = {}) {
   if (!r.ok) throw new Error(d.error || "Error " + r.status);
   return d;
 }
-const scClass = (s) => (s >= 60 ? "hi" : s >= 45 ? "mid" : "lo");
+window.addEventListener("unhandledrejection", (e) => { if (e.reason?.message !== "login") alert(e.reason?.message || "Something went wrong"); });
+const can = (role) => ({ viewer: 0, member: 1, manager: 2, owner: 3 })[state.me.role] >= { member: 1, manager: 2, owner: 3 }[role];
 
-/* ---------- login ---------- */
+/* ---------- login and invite ---------- */
 function renderLogin(msg = "") {
-  $("#app").innerHTML = `<form class="login" id="lf"><h1>Salve Space CRM</h1>
-    <input name="email" type="email" placeholder="Email" autocomplete="username" required>
-    <input name="password" type="password" placeholder="Password" autocomplete="current-password" required>
-    <div class="err" id="le">${esc(msg)}</div><button class="primary">Sign in</button></form>`;
+  if ($("#dlg").open) $("#dlg").close();
+  const token = (location.hash.match(/^#invite=([a-f0-9]+)$/) || [])[1];
+  $("#app").innerHTML = `<form class="login box" id="lf"><h1>KODORIGROUP</h1>
+    ${token ? `<div>You're invited. Choose your name and a password of at least 10 characters.</div><input name="name" placeholder="Your name" required>
+      <input name="password" type="password" placeholder="New password" autocomplete="new-password" minlength="10" required>`
+    : `<input name="email" type="email" placeholder="Email" autocomplete="username" required>
+      <input name="password" type="password" placeholder="Password" autocomplete="current-password" required>`}
+    <div class="err" id="le">${esc(msg)}</div><button class="primary">${token ? "Create my account" : "Sign in"}</button></form>`;
   $("#lf").onsubmit = async (e) => {
-    e.preventDefault(); const f = new FormData(e.target);
-    try { await api("/login", { method: "POST", json: { email: f.get("email"), password: f.get("password") } }); start(); }
-    catch (x) { $("#le").textContent = x.message; }
+    e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
+    try {
+      if (token) { const r = await api("/invite/accept", { method: "POST", json: { token, ...f } }); history.replaceState(null, "", "/"); await api("/login", { method: "POST", json: { email: r.email, password: f.password } }); }
+      else await api("/login", { method: "POST", json: f });
+      start();
+    } catch (x) { $("#le").textContent = x.message; }
   };
 }
-
-/* ---------- shell ---------- */
 async function start() {
+  if (/^#invite=/.test(location.hash)) return renderLogin();
   try { state.me = await api("/me"); } catch { return renderLogin(); }
   await refreshAll(); shell();
 }
 async function refreshAll() {
-  const [o, t, c, k, s] = await Promise.all([api("/opportunities"), api("/tasks"), api("/companies"), api("/contacts"), api("/sources")]);
-  Object.assign(state, { opps: o, tasks: t, companies: c, contacts: k, sources: s });
-}
-const TABS = [["board", "Pipeline"], ["list", "All opportunities"], ["tasks", "Tasks"], ["people", "Companies & contacts"], ["integrations", "Integrations"]];
-function shell() {
-  $("#app").innerHTML = `<header><b>Salve Space CRM</b><nav>${TABS.map(([k, n]) => `<button data-t="${k}" class="${state.tab === k ? "on" : ""}">${n}</button>`).join("")}</nav><span class="sp"></span><span class="muted">${esc(state.me.email)}</span><button id="out">Sign out</button></header><main id="main"></main>`;
-  document.querySelectorAll("nav button").forEach((b) => (b.onclick = () => { state.tab = b.dataset.t; shell(); }));
-  $("#out").onclick = async () => { await api("/logout", { method: "POST", json: {} }); state.me = null; renderLogin(); };
-  ({ board: viewBoard, list: viewList, tasks: viewTasks, people: viewPeople, integrations: viewIntegrations })[state.tab]();
+  const [o, t, c, k, s, m] = await Promise.all(["/opportunities", "/tasks", "/companies", "/contacts", "/sources", "/team"].map((p) => api(p)));
+  Object.assign(state, { opps: o, tasks: t, companies: c, contacts: k, sources: s, team: m });
 }
 const reload = async () => { await refreshAll(); shell(); };
 
-/* ---------- filters ---------- */
-function filtered() {
-  const { q, type, min, status } = state.f, qq = q.toLowerCase();
-  return state.opps.filter((o) => (!type || o.type === type) && o.score >= min && (!status || o.status === status) && (!qq || (o.title + " " + o.country + " " + o.ref + " " + (o.company || "")).toLowerCase().includes(qq)));
-}
-function filterBar(withStatus) {
-  return `<div class="bar"><input id="fq" type="search" placeholder="Search title, country, reference" value="${esc(state.f.q)}" style="min-width:260px">
-  <select id="ft"><option value="">All types</option>${Object.entries(TYPES).map(([k, v]) => `<option value="${k}" ${state.f.type === k ? "selected" : ""}>${v}</option>`).join("")}</select>
-  <select id="fm">${[0, 40, 50, 65].map((n) => `<option value="${n}" ${state.f.min === n ? "selected" : ""}>${n ? "Score " + n + "+" : "Any score"}</option>`).join("")}</select>
-  ${withStatus ? `<select id="fs"><option value="">Any status</option>${STATUSES.map((s) => `<option ${state.f.status === s ? "selected" : ""}>${s}</option>`).join("")}</select>` : ""}
-  <button id="addo">+ Add opportunity</button></div>`;
-}
-function bindFilters(redraw) {
-  const set = (id, k, num) => { const el = $(id); if (el) el.oninput = () => { state.f[k] = num ? +el.value : el.value; redraw(); const n = $(id); if (n && n.type === "search") { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }; };
-  set("#fq", "q"); set("#ft", "type"); set("#fm", "min", true); set("#fs", "status");
-  $("#addo").onclick = addOppDialog;
+/* ---------- shell ---------- */
+const TABS = () => [["news", "📰 News"], ["needs", "🛒 Needs (buyers)"], ["offers", "🤝 Offers & franchises"], ["grants", "💰 Grants"], ["mine", "⭐ My pipeline"], ["list", "📋 All opportunities"], ["tasks", "✅ Tasks"], ["people", "🏢 Companies & contacts"], ["team", "👥 Team"], ["integrations", "🔌 Integrations"], ...(can("owner") ? [["admin", "🔑 Admin"]] : [])];
+function shell() {
+  $("#app").innerHTML = `<div class="shell"><aside><h1>KODORIGROUP</h1><nav>${TABS().map(([k, n]) => `<button data-t="${k}" class="${state.tab === k ? "on" : ""}">${n}</button>`).join("")}</nav>
+    <div class="who"><span class="muted">${esc(state.me.name || state.me.email)} · ${esc(state.me.role)}</span><button id="out">Sign out</button></div></aside><main id="main"></main></div>`;
+  $$("aside nav button").forEach((b) => (b.onclick = () => { state.tab = b.dataset.t; state.shown = 40; state.f = { ...NOFILTER, sort: state.f.sort }; shell(); }));
+  $("#out").onclick = async () => { await api("/logout", { method: "POST", json: {} }); state.me = null; renderLogin(); };
+  ({ news: () => viewCards(null), needs: () => viewCards("needs"), offers: () => viewCards("offers"), grants: () => viewCards("grants"), mine: viewMine, list: viewList, tasks: viewTasks, people: viewPeople, team: viewTeam, integrations: viewIntegrations, admin: viewAdmin })[state.tab]();
 }
 
-/* ---------- pipeline ---------- */
-function viewBoard() {
+/* ---------- card look ---------- */
+const level = (o) => (o.section === "grants" && !o.score ? ["n", "not scored"] : o.score >= 65 ? ["g", "very easy"] : o.score >= 50 ? ["y", "doable"] : o.score >= 40 ? ["o", "hard"] : ["l", "long shot"]);
+function face(c) {
+  const mouth = { g: "M13 25 Q20 34 27 25", y: "M14 27 Q20 31 26 27", o: "M14 28 L26 28", l: "M14 30 Q20 24 26 30", n: "M15 28 Q20 31 25 28" }[c];
+  return `<svg width="42" height="42" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#fff" stroke="#1d2433" stroke-width="3"/><circle cx="14" cy="16" r="2.6" fill="#1d2433"/><circle cx="26" cy="16" r="2.6" fill="#1d2433"/><path d="${mouth}" fill="none" stroke="#1d2433" stroke-width="3" stroke-linecap="round"/></svg>`;
+}
+const age = (d) => (d ? (Date.now() - new Date(d).getTime()) / 864e5 : null);
+const today = () => new Date().toLocaleDateString("en-CA");
+const closed = (o) => (o.deadline ? o.deadline < today() : /დახურულია/.test(o.title) || age(o.posted) > 365);
+const isNew = (o) => o.posted && age(o.posted) <= 14;
+function badges(o) {
+  const b = [];
+  if (closed(o)) b.push("⏰ Probably closed");
+  else if (o.score >= 65) b.push("🚀 Easy win");
+  if (isNew(o)) b.push("✨ New");
+  if (o.type !== "B") b.push("🔬 Needs a lab");
+  if (o.country === "Georgia") b.push("📍 Local");
+  if (!o.owner_id && o.score >= 50 && !closed(o)) b.push("🙋 Nobody on it");
+  return b;
+}
+function card(o) {
+  const [c, word] = level(o);
+  return `<div class="card ${c}" data-id="${o.id}">
+    <div class="head">${face(c)}<div class="meta"><b>${esc(o.country || "Country not stated")}</b><div class="muted">${esc(o.deal_type || TYPES[o.type] || "")}${o.posted ? " · " + o.posted : ""}</div></div>
+      <div class="score">${c === "n" ? "–" : o.score}<small>${word}</small></div></div>
+    <div class="t">${esc(o.title)}</div>
+    ${o.section === "grants" ? `<div>${esc(o.funder || "Funder not set")} · ${esc(o.amount || "amount not set")} · ${o.deadline ? "deadline " + o.deadline : "no deadline set"}</div>` : ""}
+    <div class="chips">${badges(o).map((b) => `<span class="chip">${b}</span>`).join("")}</div>
+    ${o.comments ? `<div class="cm">💬 ${o.comments} · ${esc((o.last_comment || "").slice(0, 110))}</div>` : ""}
+    <div class="foot"><span class="muted">${o.owner ? "👤 " + esc(o.owner) + " · " + o.status : esc(o.source || "")}${o.open_tasks ? " · " + o.open_tasks + " open task(s)" : ""}</span>
+      ${!o.owner_id && can("member") ? `<button data-take="${o.id}">Take it</button>` : ""}</div></div>`;
+}
+function bindCards() {
+  $$("[data-id]").forEach((c) => (c.onclick = () => oppDialog(+c.dataset.id)));
+  $$("[data-take]").forEach((b) => (b.onclick = async (e) => { e.stopPropagation(); await api(`/opportunities/${b.dataset.take}/take`, { method: "POST", json: {} }); reload(); }));
+}
+
+/* ---------- filters ---------- */
+function filtered(base) {
+  const f = state.f, qq = f.q.toLowerCase();
+  const rows = base.filter((o) => (!f.source || o.source === f.source) && (!f.country || o.country === f.country) && (!f.type || o.type === f.type) && (!f.sector || o.sector === f.sector)
+    && (!f.deal || o.deal_type === f.deal) && (!f.status || o.status === f.status) && (!f.owner || (f.owner === "none" ? !o.owner_id : String(o.owner_id) === f.owner))
+    && o.score >= f.min && (!f.days || (o.posted && age(o.posted) <= f.days)) && (!f.tasks || o.open_tasks > 0)
+    && (!qq || [o.title, o.country, o.ref, o.company, o.summary, o.funder].join(" ").toLowerCase().includes(qq)));
+  const by = { score: (a, b) => b.score - a.score, new: (a, b) => (b.posted || "").localeCompare(a.posted || ""), old: (a, b) => (a.posted || "9").localeCompare(b.posted || "9"), comments: (a, b) => b.comments - a.comments, title: (a, b) => a.title.localeCompare(b.title) };
+  return rows.sort(by[f.sort]);
+}
+function filterBar(base, section) {
+  const f = state.f;
+  const opts = (key, label, values) => `<select data-f="${key}"><option value="">${label}</option>${values.map((v) => { const [val, text] = Array.isArray(v) ? v : [v, v]; return `<option value="${esc(val)}" ${String(f[key]) === String(val) ? "selected" : ""}>${esc(text)}</option>`; }).join("")}</select>`;
+  const uniq = (k) => [...new Set(base.map((o) => o[k]).filter(Boolean))].sort();
+  return `<div class="bar"><input data-f="q" type="search" placeholder="Search" value="${esc(f.q)}" style="min-width:220px">
+    ${opts("sort", "Sort", [["score", "Best score"], ["new", "Newest"], ["old", "Oldest"], ["comments", "Most comments"], ["title", "Title A to Z"]])}
+    ${opts("source", "All sources", uniq("source"))}${opts("country", "All countries", uniq("country"))}${opts("type", "All types", Object.entries(TYPES))}
+    ${opts("sector", "All sectors", uniq("sector"))}${opts("deal", "All deal types", uniq("deal_type"))}${opts("status", "Any status", STATUSES)}
+    ${opts("owner", "Any owner", [["none", "Nobody"], ...state.team.map((u) => [u.id, u.name])])}
+    ${opts("min", "Any score", [40, 50, 65].map((n) => [n, "Score " + n + "+"]))}${opts("days", "Any date", [[7, "Last 7 days"], [30, "Last 30 days"], [90, "Last 90 days"]])}
+    <label><input type="checkbox" data-f="tasks" ${f.tasks ? "checked" : ""}> has open tasks</label><button id="clear">Clear</button>
+    ${can("member") ? `<button class="primary" id="addo">+ Add card</button>` : ""}</div>`;
+}
+function bindFilters(redraw, section) {
+  $$("[data-f]").forEach((el) => (el[el.type === "search" || el.type === "checkbox" ? "oninput" : "onchange"] = () => {
+    const k = el.dataset.f;
+    state.f[k] = el.type === "checkbox" ? el.checked : k === "min" || k === "days" ? +el.value : el.value || (k === "sort" ? "score" : "");
+    state.shown = 40; redraw();
+    if (k === "q") { const n = $('[data-f="q"]'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }
+  }));
+  $("#clear").onclick = () => { state.f = { ...NOFILTER }; redraw(); };
+  if ($("#addo")) $("#addo").onclick = () => addDialog(section);
+}
+
+/* ---------- news and section pages ---------- */
+function viewCards(section) {
   const draw = () => {
-    const rows = filtered();
-    $("#main").innerHTML = filterBar(false) + `<div class="board">${STATUSES.filter((s) => s !== "ignored").map((s) => {
-      const items = rows.filter((o) => o.status === s);
-      const shown = s === "new" ? items.slice(0, 40) : items;
-      return `<div class="colm"><h3><span>${s}</span><span class="muted">${items.length}</span></h3>${shown.map((o) => `<div class="card" data-id="${o.id}">
-        <div><span class="sc ${scClass(o.score)}">${o.score}</span> <span class="muted">${esc(o.country)} · ${esc(o.ref)}</span></div>
-        <div class="t">${esc(o.title)}</div>${o.open_tasks ? `<div class="muted">${o.open_tasks} open task(s)</div>` : ""}</div>`).join("")}
-        ${items.length > shown.length ? `<div class="muted">+ ${items.length - shown.length} more in "All opportunities"</div>` : ""}</div>`;
-    }).join("")}</div>`;
-    bindFilters(draw);
-    document.querySelectorAll(".card").forEach((c) => (c.onclick = () => oppDialog(+c.dataset.id)));
+    const base = state.opps.filter((o) => (section ? o.section === section : true) && o.status !== "ignored");
+    const rows = filtered(base);
+    const stats = section ? "" : `<div class="stats"><div class="g"><b>${base.filter((o) => o.score >= 65 && !closed(o)).length}</b>easy wins</div><div><b>${base.filter(isNew).length}</b>new in the last 14 days</div>
+      <div><b>${base.filter((o) => !o.owner_id && o.score >= 50 && !closed(o)).length}</b>good cards nobody has taken</div><div><b>${base.filter((o) => o.owner_id === state.me.id).length}</b>cards on your page</div></div>
+      <p>Higher score = easier to start. <span class="chip g">65+ very easy</span> <span class="chip y">50–64 doable</span> <span class="chip o">40–49 hard</span> <span class="chip l">under 40 long shot</span></p>`;
+    $("#main").innerHTML = `<h2>${section ? SECTION[section] : "News"}</h2>${stats}${filterBar(base, section)}<p class="muted">${rows.length} cards</p>
+      <div class="cards">${rows.slice(0, state.shown).map(card).join("") || '<div class="box">Nothing here yet.</div>'}</div>
+      ${rows.length > state.shown ? `<p><button id="more">Show more</button></p>` : ""}`;
+    bindFilters(draw, section); bindCards();
+    if ($("#more")) $("#more").onclick = () => { state.shown += 40; draw(); };
+  };
+  draw();
+}
+
+/* ---------- my pipeline ---------- */
+function viewMine() {
+  const colors = { new: "#eef6ff", interested: "#fff4bf", contacted: "#ffe1c4", negotiating: "#ece3ff", won: "#d8f7d2", lost: "#ffdde8" };
+  const mine = state.opps.filter((o) => o.owner_id === state.me.id);
+  const draw = () => {
+    const rows = filtered(mine);
+    $("#main").innerHTML = `<h2>My pipeline</h2>${filterBar(mine)}${mine.length ? "" : '<p class="muted">Press "Take it" on a card in News to add it here.</p>'}
+      <div class="board">${Object.keys(colors).map((s) => { const items = rows.filter((o) => o.status === s); return `<div class="colm" style="background:${colors[s]}"><h3><span>${s}</span><span>${items.length}</span></h3>${items.map(card).join("")}</div>`; }).join("")}</div>`;
+    bindFilters(draw); bindCards();
   };
   draw();
 }
@@ -149,100 +241,159 @@ function viewBoard() {
 /* ---------- list ---------- */
 function viewList() {
   const draw = () => {
-    const rows = filtered();
-    $("#main").innerHTML = filterBar(true) + `<p class="muted">${rows.length} of ${state.opps.length} shown</p><div class="wrap"><table><thead><tr><th>Score</th><th>Status</th><th>Type</th><th>Country</th><th>Title</th><th>Source</th><th>Posted</th></tr></thead><tbody>${rows.slice(0, 500).map((o) => `<tr class="row" data-id="${o.id}"><td><span class="sc ${scClass(o.score)}">${o.score}</span></td><td>${o.status}</td><td>${TYPES[o.type] || ""}</td><td>${esc(o.country)}</td><td>${esc(o.title)}</td><td class="muted">${esc(o.source)}</td><td class="muted">${o.posted ? o.posted.slice(0, 10) : ""}</td></tr>`).join("")}</tbody></table></div>`;
-    bindFilters(draw);
-    document.querySelectorAll("tr.row").forEach((r) => (r.onclick = () => oppDialog(+r.dataset.id)));
+    const rows = filtered(state.opps);
+    $("#main").innerHTML = `<h2>All opportunities</h2>${filterBar(state.opps)}<p class="muted">${rows.length} of ${state.opps.length}</p><div class="box wrap"><table><thead><tr><th>Score</th><th>Page</th><th>Status</th><th>Owner</th><th>Country</th><th>Title</th><th>Posted</th></tr></thead><tbody>${rows.slice(0, 500).map((o) => `<tr class="row" data-id="${o.id}"><td><span class="chip ${level(o)[0]}">${o.score}</span></td><td>${o.section}</td><td>${o.status}</td><td>${esc(o.owner || "")}</td><td>${esc(o.country)}</td><td>${esc(o.title)}</td><td class="muted">${o.posted || ""}</td></tr>`).join("")}</tbody></table></div>`;
+    bindFilters(draw); bindCards();
   };
   draw();
 }
 
-/* ---------- opportunity dialog ---------- */
+/* ---------- full card ---------- */
+const TIPS = {
+  needs: ["Answer fast: fresh requests get the most attention.", "Say honestly what you can supply today, and offer a small trial first.", "Ask for their specification before you promise a price."],
+  offers: ["Ask for every fee in writing before you pay anything.", "Check demand in your own market first.", "Speak to someone who already works with them."],
+  grants: ["Check the deadline and who can apply before writing.", "Follow their template and budget rules exactly.", "Submit a few days early."],
+};
 async function oppDialog(id) {
-  const o = await api("/opportunities/" + id);
   const dlg = $("#dlg");
-  const draw = (o) => {
+  const draw = async () => {
+    const o = await api("/opportunities/" + id);
+    const edit = can("member") ? "" : "disabled";
+    const sel = (i, list, val, blank) => `<select id="${i}" ${edit}>${blank !== undefined ? `<option value="">${blank}</option>` : ""}${list.map(([v, t]) => `<option value="${v}" ${String(val ?? "") === String(v) ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>`;
+    const [c, word] = level(o);
+    const top = $("#dlgBody").scrollTop;
     $("#dlgBody").innerHTML = `
-      <div style="display:flex;gap:10px;align-items:start"><div style="flex:1"><div class="muted">${esc(o.country)} · ${esc(o.ref)} · ${esc(o.source)}</div><h2 style="margin:4px 0">${esc(o.title)}</h2>${o.url ? `<a href="${esc(o.url)}" target="_blank" rel="noopener">Open original listing</a>` : ""}</div><button id="x">Close</button></div>
-      <div class="bar"><label>Status <select id="st">${STATUSES.map((s) => `<option ${o.status === s ? "selected" : ""}>${s}</option>`).join("")}</select></label>
-        <label>Score <input id="sc" type="number" min="0" max="100" value="${o.score}" style="width:70px"></label>
-        <label>Company <select id="co"><option value="">-</option>${state.companies.map((c) => `<option value="${c.id}" ${o.company_id === c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label>
-        <label>Contact <select id="ct"><option value="">-</option>${state.contacts.map((c) => `<option value="${c.id}" ${o.contact_id === c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label></div>
-      <div><b>Tasks</b>${o.tasks.map((t) => `<div class="li ${t.done ? "done" : ""}"><input type="checkbox" data-tk="${t.id}" ${t.done ? "checked" : ""}><span>${esc(t.title)}</span><span class="muted">${t.due ? t.due.slice(0, 10) : ""}</span><button class="danger" data-dt="${t.id}">x</button></div>`).join("") || '<div class="muted">None</div>'}
-        <div class="bar" style="margin-top:6px"><input id="tt" placeholder="New task" style="flex:1"><input id="td" type="date"><button id="ta">Add</button></div></div>
-      <div><b>Notes</b>${o.noteList.map((n) => `<div class="note li"><span style="flex:1">${esc(n.body)}<br><span class="muted">${new Date(n.created_at).toLocaleString()}</span></span><button class="danger" data-dn="${n.id}">x</button></div>`).join("")}
-        <textarea id="nb" placeholder="Add a note"></textarea><button id="na">Save note</button></div>
-      <div><b>Documents</b>${o.documents.map((d) => `<div class="li"><a href="/api/documents/${d.id}">${esc(d.name)}</a><span class="muted">${Math.round(d.size / 1024)} KB</span><button class="danger" data-dd="${d.id}">x</button></div>`).join("") || '<div class="muted">None</div>'}
-        <input type="file" id="fu"> <span class="muted">up to 15 MB</span></div>
-      <div><button class="danger" id="del">Delete opportunity</button></div>`;
-    const re = async () => { await refreshAll(); draw(await api("/opportunities/" + id)); };
-    $("#x").onclick = () => { dlg.close(); shell(); };
-    $("#st").onchange = async (e) => { await api("/opportunities/" + id, { method: "PATCH", json: { status: e.target.value } }); };
-    $("#sc").onchange = async (e) => { await api("/opportunities/" + id, { method: "PATCH", json: { score: e.target.value } }); };
-    $("#co").onchange = async (e) => { await api("/opportunities/" + id, { method: "PATCH", json: { company_id: e.target.value || null } }); };
-    $("#ct").onchange = async (e) => { await api("/opportunities/" + id, { method: "PATCH", json: { contact_id: e.target.value || null } }); };
-    $("#ta").onclick = async () => { if (!$("#tt").value.trim()) return; await api("/tasks", { method: "POST", json: { opportunity_id: id, title: $("#tt").value.trim(), due: $("#td").value || null } }); re(); };
-    document.querySelectorAll("[data-tk]").forEach((c) => (c.onchange = async () => { await api("/tasks/" + c.dataset.tk, { method: "PATCH", json: { done: c.checked } }); re(); }));
-    document.querySelectorAll("[data-dt]").forEach((b) => (b.onclick = async () => { await api("/tasks/" + b.dataset.dt, { method: "DELETE" }); re(); }));
-    $("#na").onclick = async () => { if (!$("#nb").value.trim()) return; await api(`/opportunities/${id}/notes`, { method: "POST", json: { body: $("#nb").value } }); re(); };
-    document.querySelectorAll("[data-dn]").forEach((b) => (b.onclick = async () => { await api("/notes/" + b.dataset.dn, { method: "DELETE" }); re(); }));
-    $("#fu").onchange = async (e) => { const f = e.target.files[0]; if (!f) return; if (f.size > 15e6) return alert("File too large"); await api(`/opportunities/${id}/documents?name=${encodeURIComponent(f.name)}`, { method: "POST", raw: f }); re(); };
-    document.querySelectorAll("[data-dd]").forEach((b) => (b.onclick = async () => { if (confirm("Delete this document?")) { await api("/documents/" + b.dataset.dd, { method: "DELETE" }); re(); } }));
-    $("#del").onclick = async () => { if (confirm("Delete this opportunity and its notes, tasks?")) { await api("/opportunities/" + id, { method: "DELETE" }); dlg.close(); reload(); } };
+      <div class="sec ${c}"><div class="head">${face(c)}<div class="meta">${esc(o.country || "")} · ${esc(o.deal_type || "")} · ${esc(o.source || "")}</div><div class="score">${c === "n" ? "–" : o.score}<small>${word}</small></div><button id="x">Close</button></div>
+        <h2 style="margin:8px 0">${esc(o.title)}</h2>${o.summary ? `<p>${esc(o.summary)}</p>` : ""}
+        <div class="muted">${esc([o.sector, o.posted && "posted " + o.posted, o.ref].filter(Boolean).join(" · "))}</div>${link(o.url) ? `<a href="${esc(o.url)}" target="_blank" rel="noopener">Open original listing ↗</a>` : ""}</div>
+      <div class="bar"><label>Status ${sel("st", STATUSES.map((s) => [s, s]), o.status)}</label><label>Page ${sel("se", Object.entries(SECTION), o.section)}</label>
+        <label>Owner ${sel("ow", state.team.map((u) => [u.id, u.name]), o.owner_id, "Nobody")}</label><label>Score <input id="sc" type="number" min="0" max="100" value="${o.score}" style="width:76px" ${edit}></label>
+        <label>Company ${sel("co", state.companies.map((x) => [x.id, x.name]), o.company_id, "-")}</label><label>Contact ${sel("ct", state.contacts.map((x) => [x.id, x.name]), o.contact_id, "-")}</label>
+        ${o.section === "grants" ? `<label>Funder <input id="fn" value="${esc(o.funder)}" ${edit}></label><label>Amount <input id="am" value="${esc(o.amount)}" ${edit}></label><label>Deadline <input id="dl" type="date" value="${o.deadline || ""}" ${edit}></label>` : ""}</div>
+      <div class="sec"><h4>Why this score</h4>${o.why.map((w) => `<div>• ${esc(w)}</div>`).join("")}</div>
+      <div class="sec"><h4>How to succeed</h4>${TIPS[o.section].map((w) => `<div>💡 ${w}</div>`).join("")}</div>
+      <div class="sec"><h4>Plan and tasks</h4>${o.tasks.some((t) => t.plan) || !can("member") ? "" : '<button class="primary" id="plan">Create the step by step plan</button>'}
+        ${o.tasks.map((t) => `<div class="li ${t.done ? "done" : ""}"><input type="checkbox" data-tk="${t.id}" ${t.done ? "checked" : ""} ${edit}><input class="tx" data-tt="${t.id}" value="${esc(t.title)}" style="flex:1;min-width:220px" ${edit}><input type="date" data-td="${t.id}" value="${t.due || ""}" ${edit}>${can("member") ? `<button class="danger" data-dt="${t.id}">✕</button>` : ""}</div>`).join("")}
+        ${can("member") ? '<div class="bar" style="margin-top:8px"><input id="tt" placeholder="New task" style="flex:1"><input id="td" type="date"><button id="ta">Add</button></div>' : ""}</div>
+      <div class="sec"><h4>Comments (${o.noteList.length})</h4>${o.noteList.map((n) => `<div class="li"><div style="flex:1"><b>${esc(n.author)}</b> <span class="muted">${new Date(n.created_at).toLocaleString()}</span><div style="white-space:pre-wrap">${esc(n.body)}</div></div>${n.user_id === state.me.id || can("manager") ? `<button class="danger" data-dn="${n.id}">✕</button>` : ""}</div>`).join("")}
+        ${can("member") ? '<textarea id="nb" placeholder="Write a comment"></textarea><button id="na">Comment</button>' : ""}</div>
+      <div class="sec"><h4>Documents</h4>${o.documents.map((d) => `<div class="li"><a href="/api/documents/${d.id}">${esc(d.name)}</a><span class="muted">${Math.round(d.size / 1024)} KB</span>${can("manager") ? `<button class="danger" data-dd="${d.id}">✕</button>` : ""}</div>`).join("") || '<div class="muted">None</div>'}
+        ${can("member") ? '<input type="file" id="fu"> <span class="muted">up to 15 MB</span>' : ""}</div>
+      ${can("manager") ? '<div><button class="danger" id="del">Delete card</button></div>' : ""}`;
+    $("#dlgBody").scrollTop = top;
+    const act = async (path, method, json) => { await api(path, { method, json }); await refreshAll(); await draw(); };
+    const patch = (b) => act("/opportunities/" + id, "PATCH", b);
+    const on = (i, ev, fn) => { if ($(i)) $(i)[ev] = fn; };
+    on("#x", "onclick", () => dlg.close());
+    on("#st", "onchange", (e) => patch({ status: e.target.value }));
+    on("#se", "onchange", (e) => patch({ section: e.target.value }));
+    on("#ow", "onchange", (e) => patch({ owner_id: +e.target.value || null }));
+    on("#sc", "onchange", (e) => patch({ score: e.target.value }));
+    on("#co", "onchange", (e) => patch({ company_id: +e.target.value || null }));
+    on("#ct", "onchange", (e) => patch({ contact_id: +e.target.value || null }));
+    on("#fn", "onchange", (e) => patch({ funder: e.target.value }));
+    on("#am", "onchange", (e) => patch({ amount: e.target.value }));
+    on("#dl", "onchange", (e) => patch({ deadline: e.target.value }));
+    on("#plan", "onclick", () => act(`/opportunities/${id}/plan`, "POST", {}));
+    on("#ta", "onclick", () => $("#tt").value.trim() && act("/tasks", "POST", { opportunity_id: id, title: $("#tt").value.trim(), due: $("#td").value || null }));
+    $$("[data-tk]").forEach((x) => (x.onchange = () => act("/tasks/" + x.dataset.tk, "PATCH", { done: x.checked })));
+    $$("[data-tt]").forEach((x) => (x.onchange = () => act("/tasks/" + x.dataset.tt, "PATCH", { title: x.value })));
+    $$("[data-td]").forEach((x) => (x.onchange = () => act("/tasks/" + x.dataset.td, "PATCH", { due: x.value })));
+    $$("[data-dt]").forEach((x) => (x.onclick = () => act("/tasks/" + x.dataset.dt, "DELETE")));
+    on("#na", "onclick", () => $("#nb").value.trim() && act(`/opportunities/${id}/notes`, "POST", { body: $("#nb").value }));
+    $$("[data-dn]").forEach((x) => (x.onclick = () => confirm("Delete this comment?") && act("/notes/" + x.dataset.dn, "DELETE")));
+    $$("[data-dd]").forEach((x) => (x.onclick = () => confirm("Delete this document?") && act("/documents/" + x.dataset.dd, "DELETE")));
+    on("#fu", "onchange", async (e) => { const f = e.target.files[0]; if (!f) return; if (f.size > 15e6) return alert("File too large"); await api(`/opportunities/${id}/documents?name=${encodeURIComponent(f.name)}`, { method: "POST", raw: f }); draw(); });
+    on("#del", "onclick", async () => { if (confirm("Delete this card with its comments and tasks?")) { await api("/opportunities/" + id, { method: "DELETE" }); await refreshAll(); dlg.close(); } });
   };
-  draw(o); dlg.showModal();
+  dlg.onclose = () => { if (state.me) { const y = window.scrollY; shell(); window.scrollTo(0, y); } };
+  $("#dlgBody").innerHTML = "Loading…"; dlg.showModal(); await draw();
 }
-function addOppDialog() {
-  const dlg = $("#dlg");
-  $("#dlgBody").innerHTML = `<h3>Add opportunity</h3><div class="form"><input id="t" placeholder="Title"><input id="c" placeholder="Country" value="Georgia"><input id="u" placeholder="Link (optional)"><div><button id="x">Cancel</button> <button class="primary" id="s">Save</button></div></div>`;
+function addDialog(section) {
+  const dlg = $("#dlg"); dlg.onclose = null;
+  $("#dlgBody").innerHTML = `<h3>Add card</h3><div class="form"><select id="s2">${Object.entries(SECTION).map(([k, v]) => `<option value="${k}" ${k === (section || "needs") ? "selected" : ""}>${v}</option>`).join("")}</select>
+    <input id="t" placeholder="Title"><input id="c" placeholder="Country" value="Georgia"><input id="u" placeholder="Link (optional)">
+    <input id="f1" placeholder="Grant funder (grants only)"><input id="f2" placeholder="Grant amount (grants only)"><label>Grant deadline <input id="f3" type="date"></label>
+    <div class="err" id="ae"></div><div><button id="x">Cancel</button> <button class="primary" id="s">Save</button></div></div>`;
   $("#x").onclick = () => dlg.close();
-  $("#s").onclick = async () => { if (!$("#t").value.trim()) return; await api("/opportunities", { method: "POST", json: { title: $("#t").value, country: $("#c").value, url: $("#u").value } }); dlg.close(); reload(); };
+  $("#s").onclick = async () => {
+    if (!$("#t").value.trim()) return;
+    try { await api("/opportunities", { method: "POST", json: { section: $("#s2").value, title: $("#t").value, country: $("#c").value, url: $("#u").value, funder: $("#f1").value, amount: $("#f2").value, deadline: $("#f3").value } }); dlg.close(); reload(); }
+    catch (e) { $("#ae").textContent = e.message; }
+  };
   dlg.showModal();
 }
 
 /* ---------- tasks ---------- */
+let onlyMine = true;
 function viewTasks() {
-  const today = new Date().toISOString().slice(0, 10);
-  $("#main").innerHTML = `<div class="panel"><h3>Tasks</h3><div class="bar"><input id="tt" placeholder="New task" style="min-width:280px"><input id="td" type="date"><button class="primary" id="ta">Add</button></div>
-  ${state.tasks.map((t) => `<div class="li ${t.done ? "done" : ""}"><input type="checkbox" data-tk="${t.id}" ${t.done ? "checked" : ""}><span>${esc(t.title)}</span>${t.due ? `<span class="pill ${!t.done && t.due.slice(0, 10) < today ? "bad" : ""}">${t.due.slice(0, 10)}</span>` : ""}${t.opportunity ? `<a href="#" data-op="${t.opportunity_id}">${esc(t.opportunity)}</a>` : ""}<button class="danger" data-dt="${t.id}">x</button></div>`).join("") || '<div class="muted">No tasks yet</div>'}</div>`;
-  $("#ta").onclick = async () => { if (!$("#tt").value.trim()) return; await api("/tasks", { method: "POST", json: { title: $("#tt").value.trim(), due: $("#td").value || null } }); reload(); };
-  document.querySelectorAll("[data-tk]").forEach((c) => (c.onchange = async () => { await api("/tasks/" + c.dataset.tk, { method: "PATCH", json: { done: c.checked } }); reload(); }));
-  document.querySelectorAll("[data-dt]").forEach((b) => (b.onclick = async () => { await api("/tasks/" + b.dataset.dt, { method: "DELETE" }); reload(); }));
-  document.querySelectorAll("[data-op]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); oppDialog(+a.dataset.op); }));
+  const rows = state.tasks.filter((t) => !onlyMine || t.user_id === state.me.id || (!t.user_id && can("owner")));
+  $("#main").innerHTML = `<h2>Tasks</h2><div class="box"><div class="bar"><label><input type="checkbox" id="om" ${onlyMine ? "checked" : ""}> only my tasks</label>${can("member") ? '<input id="tt" placeholder="New task" style="min-width:260px"><input id="td" type="date"><button class="primary" id="ta">Add</button>' : ""}</div>
+  ${rows.map((t) => `<div class="li ${t.done ? "done" : ""}"><input type="checkbox" data-tk="${t.id}" ${t.done ? "checked" : ""} ${can("member") ? "" : "disabled"}><span class="tx">${esc(t.title)}</span>${t.due ? `<span class="chip ${!t.done && t.due < today() ? "o" : ""}">${t.due}</span>` : ""}${t.opportunity ? `<a href="#" data-op="${t.opportunity_id}">${esc(t.opportunity)}</a>` : ""}${can("member") ? `<button class="danger" data-dt="${t.id}">✕</button>` : ""}</div>`).join("") || '<div class="muted">No tasks</div>'}</div>`;
+  $("#om").onchange = (e) => { onlyMine = e.target.checked; shell(); };
+  if ($("#ta")) $("#ta").onclick = async () => { if (!$("#tt").value.trim()) return; await api("/tasks", { method: "POST", json: { title: $("#tt").value.trim(), due: $("#td").value || null } }); reload(); };
+  $$("[data-tk]").forEach((c) => (c.onchange = async () => { await api("/tasks/" + c.dataset.tk, { method: "PATCH", json: { done: c.checked } }); reload(); }));
+  $$("[data-dt]").forEach((b) => (b.onclick = async () => { await api("/tasks/" + b.dataset.dt, { method: "DELETE" }); reload(); }));
+  $$("[data-op]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); oppDialog(+a.dataset.op); }));
 }
 
 /* ---------- companies & contacts ---------- */
 function viewPeople() {
-  $("#main").innerHTML = `<div class="grid2">
-  <div class="panel"><h3>Companies</h3><div class="form"><input id="cn" placeholder="Company name"><input id="cc" placeholder="Country"><input id="cw" placeholder="Website"><button class="primary" id="cadd">Add company</button></div><hr>
-  ${state.companies.map((c) => `<div class="li"><span style="flex:1"><b>${esc(c.name)}</b> <span class="muted">${esc(c.country || "")} ${c.website ? `· <a href="${esc(c.website)}" target="_blank" rel="noopener">site</a>` : ""}</span></span><button class="danger" data-dc="${c.id}">x</button></div>`).join("") || '<div class="muted">None</div>'}</div>
-  <div class="panel"><h3>Contacts</h3><div class="form"><input id="kn" placeholder="Name"><input id="ke" placeholder="Email"><input id="kp" placeholder="Phone"><input id="kr" placeholder="Role"><select id="kc"><option value="">Company</option>${state.companies.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join("")}</select><button class="primary" id="kadd">Add contact</button></div><hr>
-  ${state.contacts.map((c) => `<div class="li"><span style="flex:1"><b>${esc(c.name)}</b> <span class="muted">${esc(c.role || "")} ${esc(c.company || "")} ${esc(c.email || "")} ${esc(c.phone || "")}</span></span><button class="danger" data-dk="${c.id}">x</button></div>`).join("") || '<div class="muted">None</div>'}</div></div>`;
-  $("#cadd").onclick = async () => { if (!$("#cn").value.trim()) return; await api("/companies", { method: "POST", json: { name: $("#cn").value, country: $("#cc").value, website: $("#cw").value } }); reload(); };
-  $("#kadd").onclick = async () => { if (!$("#kn").value.trim()) return; await api("/contacts", { method: "POST", json: { name: $("#kn").value, email: $("#ke").value, phone: $("#kp").value, role: $("#kr").value, company_id: $("#kc").value || null } }); reload(); };
-  document.querySelectorAll("[data-dc]").forEach((b) => (b.onclick = async () => { if (confirm("Delete company?")) { await api("/companies/" + b.dataset.dc, { method: "DELETE" }); reload(); } }));
-  document.querySelectorAll("[data-dk]").forEach((b) => (b.onclick = async () => { if (confirm("Delete contact?")) { await api("/contacts/" + b.dataset.dk, { method: "DELETE" }); reload(); } }));
+  const add = can("member"), del = can("manager");
+  $("#main").innerHTML = `<h2>Companies & contacts</h2><div class="grid2">
+  <div class="box"><h3>Companies</h3>${add ? '<div class="form"><input id="cn" placeholder="Company name"><input id="cc" placeholder="Country"><input id="cw" placeholder="Website"><button class="primary" id="cadd">Add company</button></div>' : ""}
+  ${state.companies.map((c) => `<div class="li"><span style="flex:1"><b>${esc(c.name)}</b> <span class="muted">${esc(c.country || "")} ${link(c.website) ? `· <a href="${esc(c.website)}" target="_blank" rel="noopener">site</a>` : ""}</span></span>${del ? `<button class="danger" data-dc="${c.id}">✕</button>` : ""}</div>`).join("") || '<div class="muted">None</div>'}</div>
+  <div class="box"><h3>Contacts</h3>${add ? `<div class="form"><input id="kn" placeholder="Name"><input id="ke" placeholder="Email"><input id="kp" placeholder="Phone"><input id="kr" placeholder="Role"><select id="kc"><option value="">Company</option>${state.companies.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join("")}</select><button class="primary" id="kadd">Add contact</button></div>` : ""}
+  ${state.contacts.map((c) => `<div class="li"><span style="flex:1"><b>${esc(c.name)}</b> <span class="muted">${esc(c.role || "")} ${esc(c.company || "")} ${esc(c.email || "")} ${esc(c.phone || "")}</span></span>${del ? `<button class="danger" data-dk="${c.id}">✕</button>` : ""}</div>`).join("") || '<div class="muted">None</div>'}</div></div>`;
+  if (add) {
+    $("#cadd").onclick = async () => { if (!$("#cn").value.trim()) return; await api("/companies", { method: "POST", json: { name: $("#cn").value, country: $("#cc").value, website: $("#cw").value } }); reload(); };
+    $("#kadd").onclick = async () => { if (!$("#kn").value.trim()) return; await api("/contacts", { method: "POST", json: { name: $("#kn").value, email: $("#ke").value, phone: $("#kp").value, role: $("#kr").value, company_id: $("#kc").value || null } }); reload(); };
+  }
+  $$("[data-dc]").forEach((b) => (b.onclick = async () => { if (confirm("Delete company?")) { await api("/companies/" + b.dataset.dc, { method: "DELETE" }); reload(); } }));
+  $$("[data-dk]").forEach((b) => (b.onclick = async () => { if (confirm("Delete contact?")) { await api("/contacts/" + b.dataset.dk, { method: "DELETE" }); reload(); } }));
+}
+
+/* ---------- team and admin ---------- */
+function viewTeam() {
+  $("#main").innerHTML = `<h2>Team</h2><div class="cards">${state.team.map((u) => `<div class="box"><b>👤 ${esc(u.name)}</b> <span class="chip">${u.role}</span><div class="muted">${esc(u.email)}</div><div>${u.cards} card(s) · ${u.wins} won</div>
+    ${state.opps.filter((o) => o.owner_id === u.id).slice(0, 8).map((o) => `<div class="li"><span class="chip ${level(o)[0]}">${o.score}</span><a href="#" data-op="${o.id}" style="flex:1">${esc(o.title)}</a><span class="muted">${o.status}</span></div>`).join("")}</div>`).join("")}</div>`;
+  $$("[data-op]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); oppDialog(+a.dataset.op); }));
+}
+function viewAdmin() {
+  const roles = (v) => ["viewer", "member", "manager"].map((r) => `<option ${r === v ? "selected" : ""}>${r}</option>`).join("");
+  $("#main").innerHTML = `<h2>Admin</h2><div class="grid2">
+    <div class="box form"><h3>New account</h3><input id="un" placeholder="Name"><input id="ue" type="email" placeholder="Email"><input id="up" type="password" autocomplete="new-password" placeholder="First password (10+ characters)"><select id="ur">${roles("member")}</select><button class="primary" id="uadd">Create account</button><div class="err" id="um"></div></div>
+    <div class="box form"><h3>Invite by link</h3><input id="ie" type="email" placeholder="Email"><select id="ir">${roles("member")}</select><button class="primary" id="iadd">Make invite link</button><div id="il" style="overflow-wrap:anywhere"></div>
+      <p class="muted">The link works once, for 7 days. Send it privately; the person chooses their own password.</p></div></div>
+    <p class="muted">Viewer: read only. Member: add and edit cards, comments, tasks and documents. Manager: also delete and manage sources. Owner: everything, including accounts.</p>
+    <div class="box">${state.team.map((u) => `<div class="li"><span style="flex:1"><b>${esc(u.name)}</b> <span class="muted">${esc(u.email)}</span></span>${u.role === "owner" ? '<span class="chip">owner</span>' : `<select data-role="${u.id}">${roles(u.role)}</select><button data-pw="${u.id}">Set new password</button><button class="danger" data-du="${u.id}">Remove</button>`}</div>`).join("")}</div>`;
+  $("#uadd").onclick = async () => { try { await api("/admin/users", { method: "POST", json: { name: $("#un").value, email: $("#ue").value, password: $("#up").value, role: $("#ur").value } }); reload(); } catch (e) { $("#um").textContent = e.message; } };
+  $("#iadd").onclick = async () => { try { const r = await api("/admin/invites", { method: "POST", json: { email: $("#ie").value, role: $("#ir").value } }); $("#il").innerHTML = `<input readonly style="width:100%" value="${location.origin}/#invite=${r.token}">`; $("#il input").select(); } catch (e) { $("#il").textContent = e.message; } };
+  $$("[data-role]").forEach((s) => (s.onchange = async () => { await api("/admin/users/" + s.dataset.role, { method: "PATCH", json: { role: s.value } }); reload(); }));
+  $$("[data-pw]").forEach((b) => (b.onclick = () => {
+    const box = document.createElement("span"); box.innerHTML = '<input type="password" autocomplete="new-password" placeholder="10+ characters"> <button>Save</button>';
+    b.replaceWith(box); box.lastChild.onclick = async () => { await api("/admin/users/" + b.dataset.pw, { method: "PATCH", json: { password: box.firstChild.value } }); alert("Password changed. That person is signed out."); reload(); };
+  }));
+  $$("[data-du]").forEach((b) => (b.onclick = async () => { if (confirm("Remove this account?")) { await api("/admin/users/" + b.dataset.du, { method: "DELETE" }); reload(); } }));
 }
 
 /* ---------- integrations ---------- */
 function viewIntegrations() {
-  $("#main").innerHTML = `<div class="grid2"><div class="panel"><h3>Sources</h3>
-  <p class="muted">Each source is refreshed automatically on its schedule. New items land in the Pipeline as "new". Existing items and your notes are never overwritten.</p>
-  ${state.sources.map((s) => `<div class="src"><div><b>${esc(s.name)}</b> <span class="pill">${s.kind}</span><br><span class="muted">${esc(s.url).slice(0, 90)}</span><br>
-    <span class="muted">${s.total} items · every ${s.interval_hours} h · last run ${s.last_run ? new Date(s.last_run).toLocaleString() : "never"}</span><br>${s.last_status ? `<span class="pill ${/^OK/.test(s.last_status) ? "ok" : /^Error/.test(s.last_status) ? "bad" : ""}">${esc(s.last_status)}</span>` : ""}${s.running ? ' <span class="pill">running…</span>' : ""}</div>
-    <div style="display:grid;gap:6px;justify-items:end"><label><input type="checkbox" data-en="${s.id}" ${s.enabled ? "checked" : ""}> on</label>${s.kind !== "manual" ? `<button data-run="${s.id}">Refresh now</button>` : ""}<button class="danger" data-ds="${s.id}">Remove</button></div></div>`).join("")}</div>
-  <div class="panel"><h3>Add a site</h3><div class="form">
-    <input id="sn" placeholder="Name, e.g. Georgian state tenders">
+  const m = can("manager");
+  $("#main").innerHTML = `<h2>Integrations</h2><div class="grid2"><div class="box"><h3>Sources</h3>
+  <p class="muted">Sources refresh on their schedule. Your comments and changes are not overwritten.</p>
+  ${state.sources.map((s) => `<div class="li" style="align-items:start"><div style="flex:1;overflow-wrap:anywhere"><b>${esc(s.name)}</b> <span class="chip">${s.kind}</span> <span class="chip">${s.section}</span><br><span class="muted">${esc(s.url.slice(0, 80))}</span><br>
+    <span class="muted">${s.total} items${s.kind === "manual" ? "" : ` · every ${s.interval_hours} h · last run ${s.last_run ? new Date(s.last_run).toLocaleString() : "never"}`}</span><br>${s.last_status ? `<span class="chip ${/^OK/.test(s.last_status) ? "g" : /^Error/.test(s.last_status) ? "o" : ""}">${esc(s.last_status)}</span>` : ""}${s.running ? ' <span class="chip">running…</span>' : ""}</div>
+    ${m ? `<label><input type="checkbox" data-en="${s.id}" ${s.enabled ? "checked" : ""}> on</label>${s.kind !== "manual" ? `<button data-run="${s.id}">Refresh now</button>` : ""}<button class="danger" data-ds="${s.id}">Remove</button>` : ""}</div>`).join("")}</div>
+  ${m ? `<div class="box form"><h3>Add a site</h3><input id="sn" placeholder="Name, e.g. Georgian state tenders">
     <select id="sk"><option value="generic">Any page with a list of links (generic)</option><option value="een">EEN search page</option></select>
-    <input id="su" placeholder="Page address (https://...)"><label>Refresh every <input id="si" type="number" min="1" value="24" style="width:70px"> hours</label>
-    <button class="primary" id="sadd">Add source</button><div class="err" id="se"></div></div>
-    <p class="muted">Generic reads every link on the page that looks like a title. It suits tender and listing pages. A site with a login or a special format needs its own connector, which I can add on request.</p></div></div>`;
-  $("#sadd").onclick = async () => {
-    try { await api("/sources", { method: "POST", json: { name: $("#sn").value, kind: $("#sk").value, url: $("#su").value, interval_hours: $("#si").value } }); reload(); } catch (e) { $("#se").textContent = e.message; }
-  };
-  document.querySelectorAll("[data-en]").forEach((c) => (c.onchange = async () => { await api("/sources/" + c.dataset.en, { method: "PATCH", json: { enabled: c.checked } }); }));
-  document.querySelectorAll("[data-run]").forEach((b) => (b.onclick = async () => { await api(`/sources/${b.dataset.run}/run`, { method: "POST", json: {} }); b.textContent = "Started…"; setTimeout(reload, 8000); }));
-  document.querySelectorAll("[data-ds]").forEach((b) => (b.onclick = async () => { if (confirm("Remove this source? Its opportunities stay but lose the source link.")) { await api("/sources/" + b.dataset.ds, { method: "DELETE" }); reload(); } }));
+    <input id="su" placeholder="Page address (https://...)"><select id="ss">${Object.entries(SECTION).map(([k, v]) => `<option value="${k}">Items go to ${v}</option>`).join("")}</select>
+    <label>Refresh every <input id="si" type="number" min="1" value="24" style="width:80px"> hours</label><button class="primary" id="sadd">Add source</button><div class="err" id="se2"></div>
+    <p class="muted">The generic reader is rough: it takes every link that looks like a title.</p></div>` : ""}</div>`;
+  if (m) $("#sadd").onclick = async () => { try { await api("/sources", { method: "POST", json: { name: $("#sn").value, kind: $("#sk").value, url: $("#su").value, interval_hours: $("#si").value, section: $("#ss").value } }); reload(); } catch (e) { $("#se2").textContent = e.message; } };
+  $$("[data-en]").forEach((c) => (c.onchange = async () => { await api("/sources/" + c.dataset.en, { method: "PATCH", json: { enabled: c.checked } }); }));
+  $$("[data-run]").forEach((b) => (b.onclick = async () => { await api(`/sources/${b.dataset.run}/run`, { method: "POST", json: {} }); b.textContent = "Started…"; setTimeout(() => state.tab === "integrations" && reload(), 15000); }));
+  $$("[data-ds]").forEach((b) => (b.onclick = async () => { if (confirm("Remove this source? Its cards stay.")) { await api("/sources/" + b.dataset.ds, { method: "DELETE" }); reload(); } }));
 }
 
 start();

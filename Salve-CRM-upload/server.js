@@ -30,7 +30,7 @@ const SESSION_DAYS = 14;
 async function auth(req, res, next) {
   const sid = parseCookies(req).sid;
   if (sid) {
-    const r = await q("SELECT u.id, u.email FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.id=$1 AND s.expires_at>now()", [sid]);
+    const r = await q("SELECT u.id, u.email, u.name, u.role FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.id=$1 AND s.expires_at>now()", [sid]);
     if (r.rows[0]) { req.user = r.rows[0]; return next(); }
   }
   res.status(401).json({ error: "login required" });
@@ -60,6 +60,22 @@ async function migrate() {
   CREATE TABLE IF NOT EXISTS tasks (id serial PRIMARY KEY, opportunity_id int REFERENCES opportunities(id) ON DELETE CASCADE, title text NOT NULL, due date, done boolean DEFAULT false, created_at timestamptz DEFAULT now());
   CREATE TABLE IF NOT EXISTS notes (id serial PRIMARY KEY, opportunity_id int REFERENCES opportunities(id) ON DELETE CASCADE, body text NOT NULL, created_at timestamptz DEFAULT now());
   CREATE TABLE IF NOT EXISTS documents (id serial PRIMARY KEY, opportunity_id int REFERENCES opportunities(id) ON DELETE SET NULL, name text NOT NULL, mime text, size int, data bytea NOT NULL, created_at timestamptz DEFAULT now());
+  ALTER TABLE users ADD COLUMN IF NOT EXISTS name text;
+  ALTER TABLE users ADD COLUMN IF NOT EXISTS role text NOT NULL DEFAULT 'member';
+  ALTER TABLE sources ADD COLUMN IF NOT EXISTS section text NOT NULL DEFAULT 'needs';
+  ALTER TABLE opportunities ADD COLUMN IF NOT EXISTS section text NOT NULL DEFAULT 'needs';
+  ALTER TABLE opportunities ADD COLUMN IF NOT EXISTS owner_id int REFERENCES users(id) ON DELETE SET NULL;
+  ALTER TABLE opportunities ADD COLUMN IF NOT EXISTS sector text;
+  ALTER TABLE opportunities ADD COLUMN IF NOT EXISTS deal_type text;
+  ALTER TABLE opportunities ADD COLUMN IF NOT EXISTS summary text;
+  ALTER TABLE opportunities ADD COLUMN IF NOT EXISTS funder text;
+  ALTER TABLE opportunities ADD COLUMN IF NOT EXISTS amount text;
+  ALTER TABLE opportunities ADD COLUMN IF NOT EXISTS deadline date;
+  ALTER TABLE notes ADD COLUMN IF NOT EXISTS user_id int REFERENCES users(id) ON DELETE SET NULL;
+  ALTER TABLE tasks ADD COLUMN IF NOT EXISTS user_id int REFERENCES users(id) ON DELETE SET NULL;
+  ALTER TABLE tasks ADD COLUMN IF NOT EXISTS plan boolean NOT NULL DEFAULT false;
+  CREATE TABLE IF NOT EXISTS invites (id serial PRIMARY KEY, token_hash text UNIQUE NOT NULL, email text NOT NULL, role text NOT NULL, expires_at timestamptz NOT NULL, created_at timestamptz DEFAULT now());
+  CREATE TABLE IF NOT EXISTS meta (key text PRIMARY KEY, value text);
   `);
 }
 
@@ -81,19 +97,30 @@ function scoreOf(ref, title, posted) {
 const COUNTRY = { AT: "Austria", BE: "Belgium", BG: "Bulgaria", CH: "Switzerland", CL: "Chile", CY: "Cyprus", CZ: "Czechia", DE: "Germany", DK: "Denmark", EE: "Estonia", ES: "Spain", FI: "Finland", FR: "France", GB: "United Kingdom", GR: "Greece", HR: "Croatia", HU: "Hungary", IE: "Ireland", IL: "Israel", IN: "India", IT: "Italy", LT: "Lithuania", LU: "Luxembourg", LV: "Latvia", MD: "Moldova", ME: "Montenegro", MT: "Malta", NL: "Netherlands", NO: "Norway", PL: "Poland", PT: "Portugal", RO: "Romania", RS: "Serbia", SE: "Sweden", SI: "Slovenia", SK: "Slovakia", TR: "Türkiye", UA: "Ukraine", VN: "Vietnam", GE: "Georgia", AM: "Armenia", AZ: "Azerbaijan", US: "United States" };
 const REF_RE = /\b((?:BR|TR|RDR)([A-Z]{2})(\d{8})\d{2,3})\b/;
 
-async function upsertOpp(sourceId, o) {
+function dealOf(title) {
+  const x = (title || "").toLowerCase();
+  if (/franchis|ფრანჩაიზ/.test(x)) return "Franchise";
+  if (/invest|ინვესტ/.test(x)) return "Investment";
+  if (/(seek|look(ing)? for|need)[a-z\- ]*(supplier|manufacturer|producer)|(მწარმოებელ|მომწოდებ)[^ ]* +(სჭირდება|ეძებ)/.test(x)) return "Supply";
+  if (/distribut|დისტრიბუ/.test(x)) return "Distribution";
+  if (/agent|broker|commission|აგენტ/.test(x)) return "Agency";
+  if (/supplier|seeks .*suppl|მომწოდებ|მწარმოებ|მყიდველ/.test(x)) return "Supply";
+  return "Partnership";
+}
+
+async function upsertOpp(sourceId, o, section = "needs") {
   const sc = scoreOf(o.ref, o.title, o.posted);
   const r = await q(
-    `INSERT INTO opportunities (source_id, ref, title, country, type, posted, url, score, score_hand)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+    `INSERT INTO opportunities (source_id, ref, title, country, type, posted, url, score, score_hand, section, deal_type)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
      ON CONFLICT (source_id, ref) DO UPDATE SET title=EXCLUDED.title, url=EXCLUDED.url, updated_at=now()
      RETURNING (xmax = 0) AS inserted`,
-    [sourceId, o.ref, o.title, o.country, o.type, o.posted || null, o.url, sc.score, sc.hand]);
+    [sourceId, o.ref, o.title, o.country, o.type, o.posted || null, o.url, sc.score, sc.hand, section, dealOf(o.title)]);
   return r.rows[0].inserted;
 }
 
 /* ---------- source connectors ---------- */
-const UA = "Mozilla/5.0 (compatible; SalveCRM/1.0)";
+const UA = "Mozilla/5.0 (compatible; KodorigroupCRM/2.0)";
 async function getHtml(url) {
   const r = await fetch(url, { headers: { "user-agent": UA, accept: "text/html" }, redirect: "follow", signal: AbortSignal.timeout(30000) });
   if (!r.ok) throw new Error(`HTTP ${r.status} for ${url}`);
@@ -120,7 +147,7 @@ async function runEEN(src) {
       (runEEN._batch ||= []).push(card.__o);
     });
     const batch = runEEN._batch || []; runEEN._batch = [];
-    for (const o of batch) if (await upsertOpp(src.id, o)) added++;
+    for (const o of batch) if (await upsertOpp(src.id, o, src.section)) added++;
     if (!onPage) break;
   }
   if (!seen) throw new Error("No result cards found - page layout may have changed or access was blocked");
@@ -143,15 +170,58 @@ async function runGeneric(src) {
   for (const [href, text] of items) {
     const ref = crypto.createHash("sha1").update(href).digest("hex").slice(0, 12);
     const r = await q(
-      `INSERT INTO opportunities (source_id, ref, title, country, type, url, score) VALUES ($1,$2,$3,'Georgia','B',$4,30)
-       ON CONFLICT (source_id, ref) DO NOTHING RETURNING id`, [src.id, ref, text, href]);
+      `INSERT INTO opportunities (source_id, ref, title, country, type, url, score, section, deal_type) VALUES ($1,$2,$3,'Georgia','B',$4,$5,$6,$7)
+       ON CONFLICT (source_id, ref) DO NOTHING RETURNING id`, [src.id, ref, text, href, src.section === "grants" ? 0 : 30, src.section, src.section === "grants" ? "Grant" : dealOf(text)]);
     if (r.rows[0]) added++;
   }
   if (!items.size) throw new Error("No links found on the page");
   return { seen: items.size, added };
 }
 
-const RUNNERS = { een: runEEN, generic: runGeneric };
+/* ideas.dk.ge: the sitemap lists every article; each new one is read from its own page */
+const GEO_COUNTRIES = [["პოლონ","Poland"],["ავსტრიულ","Austria"],["ავსტრიის","Austria"],["ავსტრალი","Australia"],["გერმან","Germany"],["იტალი","Italy"],["ფრანგ","France"],["საფრანგეთ","France"],["ესპან","Spain"],["ბრიტან","United Kingdom"],["ამერიკ","United States"],["აშშ","United States"],["კანად","Canada"],["თურქ","Türkiye"],["ჩინ","China"],["იაპონ","Japan"],["კორე","Korea"],["ინდო","India"],["შვედ","Sweden"],["დანი","Denmark"],["ნორვეგ","Norway"],["ფინ","Finland"],["ჰოლანდ","Netherlands"],["ნიდერლანდ","Netherlands"],["ბელგი","Belgium"],["შვეიცარ","Switzerland"],["ჩეხ","Czechia"],["სლოვაკ","Slovakia"],["სლოვენ","Slovenia"],["ლიტვ","Lithuania"],["ლატვი","Latvia"],["ესტონ","Estonia"],["რუმინ","Romania"],["ბულგარ","Bulgaria"],["ბერძნ","Greece"],["პორტუგალ","Portugal"],["ისრაელ","Israel"],["უნგრ","Hungary"],["ხორვატ","Croatia"],["სერბ","Serbia"],["უკრაინ","Ukraine"],["სომხ","Armenia"],["აზერბაიჯან","Azerbaijan"],["ემირატ","UAE"],["დუბაი","UAE"],["საუდ","Saudi Arabia"],["ყაზახ","Kazakhstan"],["უზბეკ","Uzbekistan"],["ირლანდი","Ireland"],["ბრაზილ","Brazil"],["მექსიკ","Mexico"],["ტაილანდ","Thailand"],["ვიეტნამ","Vietnam"],["სინგაპურ","Singapore"]];
+const geoCountry = (title) => { const hit = GEO_COUNTRIES.find(([k]) => new RegExp("(^|[\\s„“\"(-])" + k).test(title)); return hit ? hit[1] : ""; };
+const geoSection = (title) => /ფრანჩაიზ|ინვესტ|გთავაზობ|დისტრიბუტორ(ებს|ს)\s+ეძებ|franchise/i.test(title) ? "offers" : "needs";
+function ideasScore(title, posted) {
+  if (/დახურულია|შეჩერებულია/.test(title)) return 15;
+  let s = geoSection(title) === "needs" ? 56 : 50;
+  if (posted && Date.now() - new Date(posted).getTime() < 14 * 864e5) s += 6;
+  return s;
+}
+function parseIdea(html) {
+  const $ = cheerio.load(html);
+  let art = null;
+  $('script[type="application/ld+json"]').each((_, el) => {
+    try { for (const n of JSON.parse($(el).text())["@graph"] || []) if (/Article/.test(n["@type"])) art = n; } catch {}
+  });
+  const meta = (p) => $(`meta[property="${p}"], meta[name="${p}"]`).attr("content");
+  const title = (art?.headline || meta("og:title") || $("h1").first().text() || "").replace(/\s+/g, " ").trim();
+  return { title, summary: art?.description || meta("description") || "", sector: art?.articleSection || meta("article:section") || "", posted: (art?.datePublished || meta("article:published_time") || "").slice(0, 10) };
+}
+async function runIdeas(src) {
+  const root = new URL(src.url);
+  const map = await getHtml(new URL("/sitemap.xml", root).toString());
+  const links = [...map.matchAll(/<loc>\s*([^<\s]+\/news\/[^<\s]+)\s*<\/loc>/g)].map((m) => m[1]).filter((u) => new URL(u).host === root.host);
+  if (!links.length) throw new Error("No articles found in the site map");
+  const have = new Set((await q("SELECT ref FROM opportunities WHERE source_id=$1", [src.id])).rows.map((r) => r.ref));
+  let added = 0, failed = 0;
+  for (const url of links) {
+    const ref = url.split("/news/")[1].replace(/\/$/, "").slice(0, 120);
+    if (have.has(ref) || added >= 250) continue;
+    try {
+      const a = parseIdea(await getHtml(url));
+      if (!a.title) { failed++; continue; }
+      const r = await q(`INSERT INTO opportunities (source_id, ref, title, country, type, posted, url, score, section, sector, deal_type, summary)
+        VALUES ($1,$2,$3,$4,'B',$5,$6,$7,$8,$9,$10,$11) ON CONFLICT (source_id, ref) DO NOTHING RETURNING id`,
+        [src.id, ref, a.title, geoCountry(a.title), a.posted || null, url, ideasScore(a.title, a.posted), geoSection(a.title), a.sector, dealOf(a.title), a.summary]);
+      if (r.rows[0]) added++;
+    } catch { failed++; }
+  }
+  if (failed && !added) throw new Error(`Could not read ${failed} article(s)`);
+  return { seen: links.length, added };
+}
+
+const RUNNERS = { een: runEEN, generic: runGeneric, ideas: runIdeas };
 const running = new Set();
 async function runSource(id) {
   if (running.has(id)) return;
@@ -170,7 +240,7 @@ async function runSource(id) {
   } finally { running.delete(id); }
 }
 async function tick() {
-  const due = await q("SELECT id FROM sources WHERE enabled AND kind IN ('een','generic') AND (last_run IS NULL OR last_run < now() - (interval_hours || ' hours')::interval)");
+  const due = await q("SELECT id FROM sources WHERE enabled AND kind IN ('een','generic','ideas') AND (last_run IS NULL OR last_run < now() - (interval_hours || ' hours')::interval)");
   for (const r of due.rows) await runSource(r.id);
 }
 
@@ -180,7 +250,7 @@ async function bootstrap() {
   const email = (process.env.OWNER_EMAIL || "").trim().toLowerCase(), pw = process.env.OWNER_PASSWORD || "";
   if (email && pw) {
     const ex = (await q("SELECT id FROM users WHERE email=$1", [email])).rows[0];
-    if (!ex) { await q("INSERT INTO users (email, pw) VALUES ($1,$2)", [email, hashPw(pw)]); console.log("Owner account created for", email); }
+    if (!ex) { await q("INSERT INTO users (email, pw, role) VALUES ($1,$2,'owner')", [email, hashPw(pw)]); console.log("Owner account created for", email); }
     else if (process.env.RESET_OWNER_PASSWORD === "1") { await q("UPDATE users SET pw=$2 WHERE email=$1", [email, hashPw(pw)]); console.log("Owner password reset"); }
   }
   if (!(await q("SELECT 1 FROM sources LIMIT 1")).rows[0]) {
@@ -196,6 +266,39 @@ async function bootstrap() {
     }
     console.log("Seeded", lines.length, "EEN opportunities");
   }
+  await upgrade(email);
+}
+
+const GRANTS = [
+  ["GITA Innovative Startup Acceleration Program", "GITA", "GEL 50,000 / 150,000 (later stages)", "2026-06-14", "https://gita.gov.ge/en/programs/innovative-startup-acceleration-program-ELHEpPuv9", "The 2026 call listed 14 June 2026 as its deadline. Watch for the next call."],
+  ["GITA regional innovation grants", "GITA", "Up to GEL 25,000", null, "https://cu.edu.ge/en/innovation-and-enterpreneurship-center/ongoing-projects-ie-center/ongoing/gita-regional-pre-acceleration-program", "Regional grant competition linked to a pre-acceleration program, outside Tbilisi."],
+  ["EU4Business support for Georgian SMEs", "European Union", "Varies", null, "https://eu4georgia.eu/?p=76066", "Overview of EU-backed loans, advice and programmes for small businesses."],
+  ["EBRD Advice for Small Businesses", "EBRD / EU", "Subsidised consultancy", null, "https://euneighbourseast.eu/news/explainers/ten-ways-to-boost-your-business-in-georgia/", "Consultancy support rather than a cash grant."],
+  ["Grant call for Georgian service-sector SMEs (exports to Europe)", "UNDP / EU", "See the call", null, "https://euneighbourseast.eu/opportunities/grant-call-for-georgian-service-sector-smes/", "The call named 28 July as its deadline and is probably closed."],
+  ["ENPARD rural non-farm business grants", "EU / UNDP / Rural Development Agency", "Matching grant", null, "https://www.undp.org/node/95731", "This call dates from 2021 and is probably closed. Watch for new rounds."],
+];
+const once = async (key, fn) => {
+  if ((await q("SELECT 1 FROM meta WHERE key=$1", [key])).rows[0]) return;
+  await fn(); await q("INSERT INTO meta (key, value) VALUES ($1, now()::text) ON CONFLICT DO NOTHING", [key]);
+};
+async function upgrade(ownerEmail) {
+  if (!(await q("SELECT 1 FROM users WHERE role='owner'")).rows[0])
+    await q("UPDATE users SET role='owner' WHERE id = COALESCE((SELECT id FROM users WHERE email=$1), (SELECT min(id) FROM users))", [ownerEmail]);
+  await once("deal_types", async () => {
+    for (const o of (await q("SELECT id, title FROM opportunities WHERE deal_type IS NULL")).rows)
+      await q("UPDATE opportunities SET deal_type=$2 WHERE id=$1", [o.id, dealOf(o.title)]);
+  });
+  await once("ideas_source", async () => {
+    if (!(await q("SELECT 1 FROM sources WHERE kind='ideas'")).rows[0])
+      await q("INSERT INTO sources (name, kind, url, interval_hours) VALUES ('ideas.dk.ge - Kenchadze business ideas','ideas','https://ideas.dk.ge/',12)");
+  });
+  await once("grants_seed", async () => {
+    const sid = (await q("INSERT INTO sources (name, kind, enabled, section) VALUES ('Grant programmes (starter list)','manual',false,'grants') RETURNING id")).rows[0].id;
+    let n = 0;
+    for (const [title, funder, amount, deadline, url, summary] of GRANTS)
+      await q(`INSERT INTO opportunities (source_id, ref, title, country, type, url, score, section, deal_type, funder, amount, deadline, summary)
+        VALUES ($1,$2,$3,'Georgia','B',$4,0,'grants','Grant',$5,$6,$7,$8)`, [sid, "G" + ++n, title, url, funder, amount, deadline, summary]);
+  });
 }
 
 /* ---------- API ---------- */
@@ -229,90 +332,165 @@ app.post("/api/logout", wrap(async (req, res) => {
 }));
 app.get("/healthz", (_, res) => res.send("ok"));
 
+const sha = (t) => crypto.createHash("sha256").update(t).digest("hex");
+app.post("/api/invite/accept", wrap(async (req, res) => {
+  if (throttled(req.ip)) return res.status(429).json({ error: "Too many attempts. Try again in 15 minutes." });
+  const { token = "", name = "", password = "" } = req.body || {};
+  if (String(password).length < 10) return res.status(400).json({ error: "Password needs at least 10 characters" });
+  const inv = (await q("DELETE FROM invites WHERE token_hash=$1 AND expires_at>now() RETURNING email, role", [sha(String(token))])).rows[0];
+  if (!inv) { (fails.get(req.ip) || fails.set(req.ip, []).get(req.ip)).push(Date.now()); return res.status(400).json({ error: "This invite link is used or expired" }); }
+  await q("INSERT INTO users (email,name,pw,role) VALUES ($1,$2,$3,$4) ON CONFLICT (email) DO NOTHING", [inv.email, String(name).trim(), hashPw(String(password)), inv.role]);
+  res.json({ email: inv.email });
+}));
+
 const api = express.Router();
 api.use((req, res, next) => auth(req, res, next).catch((e) => { console.error(e); res.status(500).json({ error: "server error" }); }));
 app.use("/api", api);
 
+const RANK = { viewer: 0, member: 1, manager: 2, owner: 3 };
+const need = (role) => (req, res, next) => (RANK[req.user.role] >= RANK[role] ? next() : res.status(403).json({ error: "You don't have permission for this" }));
+/* viewers are read-only */
+api.use((req, res, next) => (req.method === "GET" || req.method === "HEAD" ? next() : need("member")(req, res, next)));
+
+const safeUrl = (u) => { if (!u) return ""; try { const x = new URL(String(u)); return /^https?:$/.test(x.protocol) ? x.toString() : null; } catch { return null; } };
+const SECTIONS = ["needs", "offers", "grants"];
+const dateOrNull = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(d || "") && !isNaN(Date.parse(d)) ? d : null);
+
 api.get("/me", (req, res) => res.json(req.user));
+api.get("/team", wrap(async (req, res) => res.json((await q(`SELECT u.id, COALESCE(NULLIF(u.name,''), split_part(u.email,'@',1)) AS name, u.email, u.role,
+  (SELECT count(*) FROM opportunities o WHERE o.owner_id=u.id AND o.status NOT IN ('lost','ignored'))::int AS cards,
+  (SELECT count(*) FROM opportunities o WHERE o.owner_id=u.id AND o.status='won')::int AS wins
+  FROM users u ORDER BY u.id`)).rows)));
 
 /* opportunities */
 api.get("/opportunities", wrap(async (req, res) => {
-  const r = await q(`SELECT o.id,o.ref,o.title,o.country,o.type,o.posted,o.url,o.score,o.score_hand,o.status,o.company_id,o.contact_id,o.first_seen,
-    s.name AS source, c.name AS company,
-    (SELECT count(*) FROM tasks t WHERE t.opportunity_id=o.id AND NOT t.done)::int AS open_tasks
-    FROM opportunities o LEFT JOIN sources s ON s.id=o.source_id LEFT JOIN companies c ON c.id=o.company_id
+  const r = await q(`SELECT o.id,o.ref,o.title,o.country,o.type,o.posted::text AS posted,o.url,o.score,o.status,o.company_id,o.first_seen,
+    o.section,o.sector,o.deal_type,o.summary,o.funder,o.amount,o.deadline::text AS deadline,o.owner_id,
+    COALESCE(NULLIF(u.name,''), split_part(u.email,'@',1)) AS owner, s.id AS source_id, s.name AS source, c.name AS company,
+    (SELECT count(*) FROM tasks t WHERE t.opportunity_id=o.id AND NOT t.done)::int AS open_tasks,
+    (SELECT count(*) FROM notes n WHERE n.opportunity_id=o.id)::int AS comments,
+    (SELECT body FROM notes n WHERE n.opportunity_id=o.id ORDER BY n.id DESC LIMIT 1) AS last_comment
+    FROM opportunities o LEFT JOIN sources s ON s.id=o.source_id LEFT JOIN companies c ON c.id=o.company_id LEFT JOIN users u ON u.id=o.owner_id
     ORDER BY o.score DESC, o.posted DESC NULLS LAST, o.id`);
   res.json(r.rows);
 }));
+
+function whyScore(o) {
+  if (o.section === "grants") return ["Grants are not scored automatically. Set the score yourself when you know how well it fits."];
+  if (o.score_hand) return ["This score was set by hand."];
+  if (o.type === "R" || o.type === "T") return ["Research or technology request: you would need a lab or your own product, so it starts very low."];
+  if (/ideas\.dk\.ge/.test(o.url || "")) return ["Estimate for ideas.dk.ge items: requests for a supplier or partner start at 56, offers at 50.", "Items from the last 14 days get +6. Closed ones drop to 15."];
+  return ["Rule of thumb from the title and date, for someone starting with no product of their own.", "Trading roles (distributor, agent, supplier) score higher; factory work, certificates and machines score lower.", "Fresh listings score higher; old ones lose points."];
+}
 api.get("/opportunities/:id", wrap(async (req, res) => {
   const id = +req.params.id;
-  const o = (await q("SELECT o.*, s.name AS source FROM opportunities o LEFT JOIN sources s ON s.id=o.source_id WHERE o.id=$1", [id])).rows[0];
+  const o = (await q("SELECT o.*, o.posted::text AS posted, o.deadline::text AS deadline, s.name AS source FROM opportunities o LEFT JOIN sources s ON s.id=o.source_id WHERE o.id=$1", [id])).rows[0];
   if (!o) return res.status(404).json({ error: "not found" });
   const [notes, tasks, docs] = await Promise.all([
-    q("SELECT id, body, created_at FROM notes WHERE opportunity_id=$1 ORDER BY created_at DESC", [id]),
-    q("SELECT id, title, due, done FROM tasks WHERE opportunity_id=$1 ORDER BY done, due NULLS LAST, id", [id]),
+    q(`SELECT n.id, n.body, n.created_at, n.user_id, COALESCE(NULLIF(u.name,''), split_part(u.email,'@',1), 'Earlier note') AS author
+       FROM notes n LEFT JOIN users u ON u.id=n.user_id WHERE n.opportunity_id=$1 ORDER BY n.id`, [id]),
+    q("SELECT id, title, due::text AS due, done, plan, user_id FROM tasks WHERE opportunity_id=$1 ORDER BY done, due NULLS LAST, id", [id]),
     q("SELECT id, name, size, created_at FROM documents WHERE opportunity_id=$1 ORDER BY id DESC", [id]),
   ]);
-  res.json({ ...o, noteList: notes.rows, tasks: tasks.rows, documents: docs.rows });
+  res.json({ ...o, why: whyScore(o), noteList: notes.rows, tasks: tasks.rows, documents: docs.rows });
 }));
 const STATUSES = ["new", "interested", "contacted", "negotiating", "won", "lost", "ignored"];
 api.patch("/opportunities/:id", wrap(async (req, res) => {
   const b = req.body || {}, sets = [], vals = [];
   const add = (col, v) => { vals.push(v); sets.push(`${col}=$${vals.length}`); };
   if (b.status !== undefined) { if (!STATUSES.includes(b.status)) return res.status(400).json({ error: "bad status" }); add("status", b.status); }
+  if (b.section !== undefined) { if (!SECTIONS.includes(b.section)) return res.status(400).json({ error: "bad section" }); add("section", b.section); }
   if (b.company_id !== undefined) add("company_id", b.company_id || null);
   if (b.contact_id !== undefined) add("contact_id", b.contact_id || null);
-  if (b.notes !== undefined) add("notes", String(b.notes));
+  if (b.owner_id !== undefined) add("owner_id", b.owner_id || null);
+  if (b.funder !== undefined) add("funder", String(b.funder));
+  if (b.amount !== undefined) add("amount", String(b.amount));
+  if (b.deadline !== undefined) add("deadline", dateOrNull(b.deadline));
   if (b.score !== undefined) { add("score", Math.max(0, Math.min(100, +b.score || 0))); add("score_hand", true); }
   if (!sets.length) return res.json({ ok: true });
   vals.push(+req.params.id);
   await q(`UPDATE opportunities SET ${sets.join(",")}, updated_at=now() WHERE id=$${vals.length}`, vals);
   res.json({ ok: true });
 }));
+api.post("/opportunities/:id/take", wrap(async (req, res) => {
+  const r = await q(`UPDATE opportunities SET owner_id=$2, status=CASE WHEN status='new' THEN 'interested' ELSE status END, updated_at=now()
+    WHERE id=$1 AND (owner_id IS NULL OR owner_id=$2 OR $3) RETURNING id`, [+req.params.id, req.user.id, RANK[req.user.role] >= RANK.manager]);
+  if (!r.rows[0]) return res.status(409).json({ error: "A teammate already has this card" });
+  res.json({ ok: true });
+}));
 api.post("/opportunities", wrap(async (req, res) => {
   const b = req.body || {}; if (!b.title) return res.status(400).json({ error: "title required" });
-  let src = (await q("SELECT id FROM sources WHERE kind='manual' LIMIT 1")).rows[0];
+  const url = safeUrl(b.url); if (url === null) return res.status(400).json({ error: "The link must start with http:// or https://" });
+  const section = SECTIONS.includes(b.section) ? b.section : "needs";
+  let src = (await q("SELECT id FROM sources WHERE kind='manual' AND name='Added by hand' LIMIT 1")).rows[0];
   if (!src) src = (await q("INSERT INTO sources (name, kind, enabled) VALUES ('Added by hand','manual',false) RETURNING id")).rows[0];
   const ref = "M" + Date.now();
-  const r = await q("INSERT INTO opportunities (source_id, ref, title, country, type, url, score, status) VALUES ($1,$2,$3,$4,'B',$5,$6,'new') RETURNING id",
-    [src.id, ref, b.title, b.country || "Georgia", b.url || "", +b.score || 30]);
+  const r = await q(`INSERT INTO opportunities (source_id, ref, title, country, type, url, score, status, section, deal_type, funder, amount, deadline)
+    VALUES ($1,$2,$3,$4,'B',$5,$6,'new',$7,$8,$9,$10,$11) RETURNING id`,
+    [src.id, ref, String(b.title), b.country || "Georgia", url, section === "grants" ? 0 : 30, section, section === "grants" ? "Grant" : dealOf(b.title), b.funder || null, b.amount || null, dateOrNull(b.deadline)]);
   res.json({ id: r.rows[0].id });
 }));
-api.delete("/opportunities/:id", wrap(async (req, res) => { await q("DELETE FROM opportunities WHERE id=$1", [+req.params.id]); res.json({ ok: true }); }));
+api.delete("/opportunities/:id", need("manager"), wrap(async (req, res) => { await q("DELETE FROM opportunities WHERE id=$1", [+req.params.id]); res.json({ ok: true }); }));
 
-/* notes, tasks */
-api.post("/opportunities/:id/notes", wrap(async (req, res) => {
-  const body = String((req.body || {}).body || "").trim(); if (!body) return res.status(400).json({ error: "empty" });
-  await q("INSERT INTO notes (opportunity_id, body) VALUES ($1,$2)", [+req.params.id, body]); res.json({ ok: true });
+/* step by step plans: fixed templates, [days from today, step] */
+const PLANS = {
+  needs: [[0, "Read the whole listing and note what they ask for"], [1, "Check you can supply it: source, quantity, price"], [3, "Find 2 or 3 possible suppliers and ask for quotes"], [5, "Write a short company introduction"], [7, "Send your expression of interest"], [14, "Follow up if there is no answer"], [21, "Agree a sample or trial order"], [35, "Agree terms and sign the contract (ask a lawyer)"], [60, "Deliver, get paid, and ask for a repeat order"]],
+  offers: [[0, "Read the offer and note what is included"], [2, "Ask for all fees, royalties and the minimum investment"], [5, "Check demand and competitors in your market"], [10, "Talk to an existing partner or franchisee"], [14, "Work out costs, income and break-even"], [21, "Have a lawyer review the contract"], [28, "Decide: sign or walk away"]],
+  grants: [[0, "Read the rules and find the deadline"], [1, "Check that your company is eligible"], [3, "List the documents you need"], [7, "Write the project idea and the budget"], [12, "Ask someone to review the draft"], [14, "Submit the application before the deadline"], [30, "Track the answer and note any reporting duties"]],
+};
+api.post("/opportunities/:id/plan", wrap(async (req, res) => {
+  const o = (await q("SELECT id, section, owner_id FROM opportunities WHERE id=$1", [+req.params.id])).rows[0];
+  if (!o) return res.status(404).json({ error: "not found" });
+  if ((await q("SELECT 1 FROM tasks WHERE opportunity_id=$1 AND plan", [o.id])).rows[0]) return res.status(409).json({ error: "This card already has a plan" });
+  for (const [days, title] of PLANS[o.section] || PLANS.needs)
+    await q("INSERT INTO tasks (opportunity_id, title, due, user_id, plan) VALUES ($1,$2, current_date + $3::int, $4, true)", [o.id, title, days, o.owner_id || req.user.id]);
+  res.json({ ok: true });
 }));
-api.delete("/notes/:id", wrap(async (req, res) => { await q("DELETE FROM notes WHERE id=$1", [+req.params.id]); res.json({ ok: true }); }));
+
+/* comments (stored in notes) and tasks */
+api.post("/opportunities/:id/notes", wrap(async (req, res) => {
+  const body = String((req.body || {}).body || "").trim().slice(0, 4000); if (!body) return res.status(400).json({ error: "empty" });
+  await q("INSERT INTO notes (opportunity_id, body, user_id) VALUES ($1,$2,$3)", [+req.params.id, body, req.user.id]); res.json({ ok: true });
+}));
+api.delete("/notes/:id", wrap(async (req, res) => {
+  const r = await q("DELETE FROM notes WHERE id=$1 AND (user_id=$2 OR $3) RETURNING id", [+req.params.id, req.user.id, RANK[req.user.role] >= RANK.manager]);
+  if (!r.rows[0]) return res.status(403).json({ error: "You can only delete your own comments" });
+  res.json({ ok: true });
+}));
 api.get("/tasks", wrap(async (req, res) => {
-  res.json((await q(`SELECT t.id,t.title,t.due,t.done,t.opportunity_id,o.title AS opportunity FROM tasks t LEFT JOIN opportunities o ON o.id=t.opportunity_id ORDER BY t.done, t.due NULLS LAST, t.id`)).rows);
+  res.json((await q(`SELECT t.id,t.title,t.due::text AS due,t.done,t.user_id,t.opportunity_id,o.title AS opportunity FROM tasks t LEFT JOIN opportunities o ON o.id=t.opportunity_id ORDER BY t.done, t.due NULLS LAST, t.id`)).rows);
 }));
 api.post("/tasks", wrap(async (req, res) => {
   const b = req.body || {}; if (!b.title) return res.status(400).json({ error: "title required" });
-  await q("INSERT INTO tasks (opportunity_id, title, due) VALUES ($1,$2,$3)", [b.opportunity_id || null, b.title, b.due || null]); res.json({ ok: true });
+  await q("INSERT INTO tasks (opportunity_id, title, due, user_id) VALUES ($1,$2,$3,$4)", [b.opportunity_id || null, b.title, dateOrNull(b.due), req.user.id]); res.json({ ok: true });
 }));
-api.patch("/tasks/:id", wrap(async (req, res) => { await q("UPDATE tasks SET done=$2 WHERE id=$1", [+req.params.id, !!(req.body || {}).done]); res.json({ ok: true }); }));
+api.patch("/tasks/:id", wrap(async (req, res) => {
+  const b = req.body || {}, id = +req.params.id;
+  if (b.done !== undefined) await q("UPDATE tasks SET done=$2 WHERE id=$1", [id, !!b.done]);
+  if (b.title) await q("UPDATE tasks SET title=$2 WHERE id=$1", [id, String(b.title)]);
+  if (b.due !== undefined) await q("UPDATE tasks SET due=$2 WHERE id=$1", [id, dateOrNull(b.due)]);
+  res.json({ ok: true });
+}));
 api.delete("/tasks/:id", wrap(async (req, res) => { await q("DELETE FROM tasks WHERE id=$1", [+req.params.id]); res.json({ ok: true }); }));
 
 /* companies and contacts */
 api.get("/companies", wrap(async (req, res) => res.json((await q("SELECT * FROM companies ORDER BY name")).rows)));
 api.post("/companies", wrap(async (req, res) => {
   const b = req.body || {}; if (!b.name) return res.status(400).json({ error: "name required" });
-  res.json((await q("INSERT INTO companies (name,country,website,notes) VALUES ($1,$2,$3,$4) RETURNING id", [b.name, b.country || null, b.website || null, b.notes || null])).rows[0]);
+  const site = safeUrl(b.website && !/^https?:/i.test(b.website) ? "https://" + b.website : b.website);
+  res.json((await q("INSERT INTO companies (name,country,website,notes) VALUES ($1,$2,$3,$4) RETURNING id", [b.name, b.country || null, site || null, b.notes || null])).rows[0]);
 }));
-api.delete("/companies/:id", wrap(async (req, res) => { await q("DELETE FROM companies WHERE id=$1", [+req.params.id]); res.json({ ok: true }); }));
+api.delete("/companies/:id", need("manager"), wrap(async (req, res) => { await q("DELETE FROM companies WHERE id=$1", [+req.params.id]); res.json({ ok: true }); }));
 api.get("/contacts", wrap(async (req, res) => res.json((await q("SELECT c.*, co.name AS company FROM contacts c LEFT JOIN companies co ON co.id=c.company_id ORDER BY c.name")).rows)));
 api.post("/contacts", wrap(async (req, res) => {
   const b = req.body || {}; if (!b.name) return res.status(400).json({ error: "name required" });
   res.json((await q("INSERT INTO contacts (name,email,phone,role,company_id,notes) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id", [b.name, b.email || null, b.phone || null, b.role || null, b.company_id || null, b.notes || null])).rows[0]);
 }));
-api.delete("/contacts/:id", wrap(async (req, res) => { await q("DELETE FROM contacts WHERE id=$1", [+req.params.id]); res.json({ ok: true }); }));
+api.delete("/contacts/:id", need("manager"), wrap(async (req, res) => { await q("DELETE FROM contacts WHERE id=$1", [+req.params.id]); res.json({ ok: true }); }));
 
 /* documents: sent as raw bytes, name in ?name= */
 api.post("/opportunities/:id/documents", express.raw({ type: "*/*", limit: "15mb" }), wrap(async (req, res) => {
-  const name = String(req.query.name || "file").replace(/[^\w.\- ]+/g, "_").slice(0, 120);
+  const name = String(req.query.name || "file").replace(/[^\p{L}\p{N}_.\- ]+/gu, "_").slice(0, 120);
   if (!Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: "empty file" });
   await q("INSERT INTO documents (opportunity_id,name,mime,size,data) VALUES ($1,$2,$3,$4,$5)", [+req.params.id, name, req.headers["content-type"] || "application/octet-stream", req.body.length, req.body]);
   res.json({ ok: true });
@@ -322,32 +500,71 @@ api.get("/documents/:id", wrap(async (req, res) => {
   if (!d) return res.status(404).end();
   res.set({ "Content-Type": "application/octet-stream", "Content-Disposition": `attachment; filename="${encodeURIComponent(d.name)}"` }).send(d.data);
 }));
-api.delete("/documents/:id", wrap(async (req, res) => { await q("DELETE FROM documents WHERE id=$1", [+req.params.id]); res.json({ ok: true }); }));
+api.delete("/documents/:id", need("manager"), wrap(async (req, res) => { await q("DELETE FROM documents WHERE id=$1", [+req.params.id]); res.json({ ok: true }); }));
 
 /* integrations */
 api.get("/sources", wrap(async (req, res) => {
   res.json((await q(`SELECT s.*, (SELECT count(*) FROM opportunities o WHERE o.source_id=s.id)::int AS total FROM sources s ORDER BY s.id`)).rows.map((s) => ({ ...s, running: running.has(s.id) })));
 }));
-api.post("/sources", wrap(async (req, res) => {
+api.post("/sources", need("manager"), wrap(async (req, res) => {
   const b = req.body || {};
-  if (!b.name || !["een", "generic", "manual"].includes(b.kind)) return res.status(400).json({ error: "name and kind (een, generic, manual) required" });
-  if (b.kind !== "manual") { try { const u = new URL(b.url); if (!/^https?:$/.test(u.protocol)) throw 0; } catch { return res.status(400).json({ error: "valid http(s) url required" }); } }
-  const r = await q("INSERT INTO sources (name,kind,url,interval_hours,enabled) VALUES ($1,$2,$3,$4,$5) RETURNING id", [b.name, b.kind, b.url || "", Math.max(1, +b.interval_hours || 24), b.kind !== "manual"]);
+  if (!b.name || !["een", "generic", "ideas", "manual"].includes(b.kind)) return res.status(400).json({ error: "name and kind required" });
+  if (b.kind !== "manual" && !safeUrl(b.url)) return res.status(400).json({ error: "valid http(s) url required" });
+  const r = await q("INSERT INTO sources (name,kind,url,interval_hours,enabled,section) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id",
+    [b.name, b.kind, safeUrl(b.url) || "", Math.max(1, +b.interval_hours || 24), b.kind !== "manual", SECTIONS.includes(b.section) ? b.section : "needs"]);
   res.json(r.rows[0]);
 }));
-api.patch("/sources/:id", wrap(async (req, res) => {
+api.patch("/sources/:id", need("manager"), wrap(async (req, res) => {
   const b = req.body || {}, sets = [], vals = [];
   const add = (c, v) => { vals.push(v); sets.push(`${c}=$${vals.length}`); };
   if (b.enabled !== undefined) add("enabled", !!b.enabled);
   if (b.interval_hours !== undefined) add("interval_hours", Math.max(1, +b.interval_hours || 24));
   if (b.name) add("name", b.name);
-  if (b.url) add("url", b.url);
+  if (b.url && safeUrl(b.url)) add("url", safeUrl(b.url));
   if (!sets.length) return res.json({ ok: true });
   vals.push(+req.params.id);
   await q(`UPDATE sources SET ${sets.join(",")} WHERE id=$${vals.length}`, vals); res.json({ ok: true });
 }));
-api.post("/sources/:id/run", wrap(async (req, res) => { runSource(+req.params.id); res.json({ started: true }); }));
-api.delete("/sources/:id", wrap(async (req, res) => { await q("DELETE FROM sources WHERE id=$1", [+req.params.id]); res.json({ ok: true }); }));
+api.post("/sources/:id/run", need("manager"), wrap(async (req, res) => { runSource(+req.params.id).catch(console.error); res.json({ started: true }); }));
+api.delete("/sources/:id", need("manager"), wrap(async (req, res) => { await q("DELETE FROM sources WHERE id=$1", [+req.params.id]); res.json({ ok: true }); }));
+
+/* admin: accounts and permissions, owner only */
+const ROLES = ["viewer", "member", "manager"];
+const cleanEmail = (e) => { const x = String(e || "").trim().toLowerCase(); return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x) ? x : null; };
+api.post("/admin/users", need("owner"), wrap(async (req, res) => {
+  const b = req.body || {}, email = cleanEmail(b.email), pw = String(b.password || "");
+  if (!email || !ROLES.includes(b.role)) return res.status(400).json({ error: "valid email and role required" });
+  if (pw.length < 10) return res.status(400).json({ error: "Password needs at least 10 characters" });
+  const r = await q("INSERT INTO users (email,name,pw,role) VALUES ($1,$2,$3,$4) ON CONFLICT (email) DO NOTHING RETURNING id", [email, String(b.name || "").trim(), hashPw(pw), b.role]);
+  if (!r.rows[0]) return res.status(409).json({ error: "That email already has an account" });
+  res.json({ ok: true });
+}));
+api.post("/admin/invites", need("owner"), wrap(async (req, res) => {
+  const b = req.body || {}, email = cleanEmail(b.email);
+  if (!email || !ROLES.includes(b.role)) return res.status(400).json({ error: "valid email and role required" });
+  if ((await q("SELECT 1 FROM users WHERE email=$1", [email])).rows[0]) return res.status(409).json({ error: "That email already has an account" });
+  const token = crypto.randomBytes(24).toString("hex");
+  await q("DELETE FROM invites WHERE email=$1", [email]);
+  await q("INSERT INTO invites (token_hash,email,role,expires_at) VALUES ($1,$2,$3, now() + interval '7 days')", [sha(token), email, b.role]);
+  res.json({ token });
+}));
+const notOwner = async (id) => (await q("SELECT 1 FROM users WHERE id=$1 AND role<>'owner'", [id])).rows[0];
+api.patch("/admin/users/:id", need("owner"), wrap(async (req, res) => {
+  const id = +req.params.id, b = req.body || {};
+  if (!(await notOwner(id))) return res.status(400).json({ error: "The owner account can't be changed here" });
+  if (b.role !== undefined) { if (!ROLES.includes(b.role)) return res.status(400).json({ error: "bad role" }); await q("UPDATE users SET role=$2 WHERE id=$1", [id, b.role]); }
+  if (b.password !== undefined) {
+    if (String(b.password).length < 10) return res.status(400).json({ error: "Password needs at least 10 characters" });
+    await q("UPDATE users SET pw=$2 WHERE id=$1", [id, hashPw(String(b.password))]);
+    await q("DELETE FROM sessions WHERE user_id=$1", [id]);
+  }
+  res.json({ ok: true });
+}));
+api.delete("/admin/users/:id", need("owner"), wrap(async (req, res) => {
+  const id = +req.params.id;
+  if (!(await notOwner(id))) return res.status(400).json({ error: "The owner account can't be removed" });
+  await q("DELETE FROM users WHERE id=$1", [id]); res.json({ ok: true });
+}));
 
 app.use(express.static(path.join(__dirname, "public")));
 
