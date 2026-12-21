@@ -1,0 +1,13 @@
+# The free Render server sleeps when nobody uses it. This opens it every Monday
+# at 09:00 Tbilisi time so it can send the weekly Telegram alert.
+name: weekly-wake
+on:
+  schedule:
+    - cron: "0 5 * * 1"
+  workflow_dispatch:
+permissions: {}
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    steps:
+      - run: curl --fail --silent --show-error --retry 5 --retry-all-errors --retry-delay 20 --max-time 120 https://salve-crm.onrender.com/healthz
