@@ -462,10 +462,20 @@ app.post("/api/invite/accept", wrap(async (req, res) => {
   if (throttled(req.ip)) return res.status(429).json({ error: "Too many attempts. Try again in 15 minutes." });
   const { token = "", name = "", password = "" } = req.body || {};
   if (String(password).length < 10) return res.status(400).json({ error: "Password needs at least 10 characters" });
-  const inv = (await q("DELETE FROM invites WHERE token_hash=$1 AND expires_at>now() RETURNING email, role, pages", [sha(String(token))])).rows[0];
-  if (!inv) { (fails.get(req.ip) || fails.set(req.ip, []).get(req.ip)).push(Date.now()); return res.status(400).json({ error: "This invite link is used or expired" }); }
-  await q("INSERT INTO users (email,name,pw,role,pages) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (email) DO NOTHING", [inv.email, String(name).trim(), hashPw(String(password)), inv.role, inv.pages]);
-  res.json({ email: inv.email });
+  const bad = () => { (fails.get(req.ip) || fails.set(req.ip, []).get(req.ip)).push(Date.now()); return res.status(400).json({ error: "This invite link is used or expired" }); };
+  const open = (await q("SELECT email FROM invites WHERE token_hash=$1 AND expires_at>now()", [sha(String(token))])).rows[0];
+  if (!open) return bad();
+  // check the email before the link is used up, so a typing mistake can be fixed
+  const email = open.email || cleanEmail(req.body.email);
+  if (!email) return res.status(400).json({ error: "Write a valid email" });
+  if ((await q("SELECT 1 FROM users WHERE email=$1", [email])).rows[0]) {
+    (fails.get(req.ip) || fails.set(req.ip, []).get(req.ip)).push(Date.now());
+    return res.status(409).json({ error: "That email already has an account" });
+  }
+  const inv = (await q("DELETE FROM invites WHERE token_hash=$1 AND expires_at>now() RETURNING role, pages", [sha(String(token))])).rows[0];
+  if (!inv) return bad();
+  await q("INSERT INTO users (email,name,pw,role,pages) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (email) DO NOTHING", [email, String(name).trim(), hashPw(String(password)), inv.role, inv.pages]);
+  res.json({ email });
 }));
 
 const api = express.Router();
@@ -875,12 +885,12 @@ api.post("/admin/users", need("owner"), wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 api.post("/admin/invites", need("owner"), wrap(async (req, res) => {
-  const b = req.body || {}, email = cleanEmail(b.email);
-  if (!email || !ROLES.includes(b.role)) return res.status(400).json({ error: "valid email and role required" });
+  const b = req.body || {}, email = b.email ? cleanEmail(b.email) : "";
+  if (email === null || !ROLES.includes(b.role)) return res.status(400).json({ error: "valid email and role required" });
   if (b.pages !== undefined && b.pages !== null && !Array.isArray(b.pages)) return res.status(400).json({ error: "bad pages" });
-  if ((await q("SELECT 1 FROM users WHERE email=$1", [email])).rows[0]) return res.status(409).json({ error: "That email already has an account" });
+  if (email && (await q("SELECT 1 FROM users WHERE email=$1", [email])).rows[0]) return res.status(409).json({ error: "That email already has an account" });
   const token = crypto.randomBytes(24).toString("hex");
-  await q("DELETE FROM invites WHERE email=$1", [email]);
+  if (email) await q("DELETE FROM invites WHERE email=$1", [email]);
   await q("INSERT INTO invites (token_hash,email,role,expires_at,pages) VALUES ($1,$2,$3, now() + interval '7 days', $4)", [sha(token), email, b.role, pageList(b.pages)]);
   res.json({ token });
 }));
