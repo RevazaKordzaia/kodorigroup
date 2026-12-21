@@ -222,7 +222,67 @@ async function runIdeas(src) {
   return { seen: links.length, added };
 }
 
-const RUNNERS = { een: runEEN, generic: runGeneric, ideas: runIdeas };
+/* public tenders. Score = 30, +10 buyer in Georgia, +10 goods / -10 works, +6 if more than 14 days left */
+const tenderScore = (country, kind, deadline) => Math.min(64, 30 + (country === "Georgia" ? 10 : 0) + (kind === "Goods" ? 10 : kind === "Works" ? -10 : 0) + (deadline && (new Date(deadline) - Date.now()) / 864e5 > 14 ? 6 : 0));
+async function getJson(url, options = {}) {
+  const r = await fetch(url, { ...options, headers: { "user-agent": UA, accept: "application/json", ...options.headers }, signal: AbortSignal.timeout(60000) });
+  if (!r.ok) throw new Error(`HTTP ${r.status} from ${new URL(url).host}`);
+  return r.json();
+}
+async function saveTender(src, t) {
+  const r = await q(`INSERT INTO opportunities (source_id, ref, title, country, type, posted, url, score, section, sector, deal_type, deadline, summary, details)
+    VALUES ($1,$2,$3,$4,'B',$5,$6,$7,'tenders',$8,'Tender',$9,$10,$11)
+    ON CONFLICT (source_id, ref) DO UPDATE SET deadline=EXCLUDED.deadline, updated_at=now() RETURNING (xmax = 0) AS inserted`,
+    [src.id, t.ref, t.title.slice(0, 300), t.country, t.posted, t.url, tenderScore(t.country, t.kind, t.deadline), t.kind, t.deadline, t.summary, t.details ? JSON.stringify(t.details) : null]);
+  return r.rows[0].inserted;
+}
+const WB_KIND = { GO: "Goods", CW: "Works", CS: "Consulting", NC: "Services" };
+const WB_NEAR = ["Georgia", "Armenia", "Azerbaijan"];
+const isoDay = (d) => { const x = new Date(d); return isNaN(x) ? null : x.toISOString().slice(0, 10); };
+/* World Bank: every open goods tender worldwide, and every kind in the South Caucasus */
+async function runWorldBank(src) {
+  const base = "https://search.worldbank.org/api/v2/procnotices?format=json&srt=noticedate&order=desc";
+  const pages = [await getJson(base + "&rows=300&project_ctry_name_exact=" + encodeURIComponent(WB_NEAR.join("^")))];
+  for (let os = 0; os < 1500; os += 500) pages.push(await getJson(`${base}&rows=500&os=${os}`));
+  const today = isoDay(Date.now()), items = new Map();
+  for (const n of pages.flatMap((p) => Object.values(p.procnotices || {}))) {
+    const deadline = isoDay(n.submission_deadline_date), kind = WB_KIND[n.procurement_group] || "Services";
+    if (!n.id || !n.bid_description || n.notice_type === "Contract Award" || !deadline || deadline < today) continue;
+    if (!WB_NEAR.includes(n.project_ctry_name) && kind !== "Goods") continue;
+    const text = cheerio.load(String(n.notice_text || "").replace(/<(br|\/p|\/div|\/h\d|\/li)[^>]*>/gi, "$&\n")).text().replace(/[ \t]+/g, " ").replace(/\n\s*\n+/g, "\n\n").trim();
+    items.set(n.id, { ref: n.id, title: n.bid_description.replace(/\s+/g, " ").trim(), country: n.project_ctry_name || "", kind, deadline, posted: isoDay(n.noticedate),
+      url: "https://projects.worldbank.org/en/projects-operations/procurement-detail/" + encodeURIComponent(n.id),
+      summary: [n.notice_type, n.project_name].filter(Boolean).join(" · "), details: text ? { "Full Description": text.slice(0, 2500) } : null });
+  }
+  let added = 0;
+  for (const t of items.values()) if (await saveTender(src, t)) added++;
+  return { seen: items.size, added };
+}
+/* TED (EU tenders): open contract notices delivered in Georgia, Armenia or Azerbaijan */
+const TED_COUNTRY = { GEO: "Georgia", ARM: "Armenia", AZE: "Azerbaijan" };
+const TED_KIND = { supplies: "Goods", works: "Works", services: "Services" };
+const anyLang = (v) => [].concat((v && (v.eng || v.kat || Object.values(v)[0])) || [])[0] || "";
+async function runTED(src) {
+  const since = new Date(Date.now() - 120 * 864e5).toISOString().slice(0, 10).replace(/-/g, "");
+  const j = await getJson("https://api.ted.europa.eu/v3/notices/search", { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ query: `place-of-performance IN (GEO ARM AZE) AND publication-date >= ${since} SORT BY publication-date DESC`,
+      fields: ["publication-number", "notice-title", "buyer-name", "publication-date", "deadline-receipt-tender-date-lot", "notice-type", "contract-nature", "place-of-performance"], limit: 100, scope: "ACTIVE" }) });
+  const today = isoDay(Date.now());
+  let seen = 0, added = 0;
+  for (const n of j.notices || []) {
+    const places = [].concat(n["place-of-performance"] || []), near = Object.keys(TED_COUNTRY).find((c) => places.includes(c));
+    const id = n["publication-number"], title = anyLang(n["notice-title"]);
+    const deadline = [].concat(n["deadline-receipt-tender-date-lot"] || []).map((d) => String(d).slice(0, 10)).sort().pop() || null;
+    /* skip results, and notices covering dozens of countries */
+    if (!id || !title || !near || places.length > 10 || !/^(cn|pin)/.test(n["notice-type"] || "") || (deadline && deadline < today)) continue;
+    seen++;
+    if (await saveTender(src, { ref: id, title, country: TED_COUNTRY[near], kind: TED_KIND[[].concat(n["contract-nature"] || [])[0]] || "Services", deadline,
+      posted: String(n["publication-date"] || "").slice(0, 10) || null, url: `https://ted.europa.eu/en/notice/-/detail/${encodeURIComponent(id)}`, summary: anyLang(n["buyer-name"]) })) added++;
+  }
+  return { seen, added };
+}
+
+const RUNNERS = { een: runEEN, generic: runGeneric, ideas: runIdeas, worldbank: runWorldBank, ted: runTED };
 const running = new Set();
 async function runSource(id) {
   if (running.has(id)) return;
@@ -241,7 +301,7 @@ async function runSource(id) {
   } finally { running.delete(id); }
 }
 async function tick() {
-  const due = await q("SELECT id FROM sources WHERE enabled AND kind IN ('een','generic','ideas') AND (last_run IS NULL OR last_run < now() - (interval_hours || ' hours')::interval)");
+  const due = await q("SELECT id FROM sources WHERE enabled AND kind IN ('een','generic','ideas','worldbank','ted') AND (last_run IS NULL OR last_run < now() - (interval_hours || ' hours')::interval)");
   for (const r of due.rows) await runSource(r.id);
 }
 
@@ -270,6 +330,12 @@ async function bootstrap() {
   await upgrade(email);
 }
 
+const WORLD_GRANTS = [
+  ["EIC Accelerator (Horizon Europe)", "European Innovation Council", "Grant below EUR 2.5 million, plus optional investment", "2027-01-20", "https://eic.ec.europa.eu/eic-funding-opportunities/eic-accelerator_en", "For innovative SMEs, including from countries associated to Horizon Europe such as Georgia. Very competitive deep-tech funding. Send the short proposal first; 20 January is a full-proposal date."],
+  ["EIC Pre-Accelerator (Horizon Europe)", "European Innovation Council", "EUR 500,000 to 1 million", "2027-11-18", "https://eic.ec.europa.eu/eic-frequently-asked-questions/faqs-eic-pre-accelerator_en", "For deep-tech SMEs in widening countries, which have included Georgia. The 2027 call is announced to open in May. Check the official rules when it opens."],
+  ["South Summit Startup Competition 2027", "South Summit, Madrid", "Competition: access to investors, not a cash grant", "2027-01-31", "https://www.southsummit.io/en/content/startup-competition", "Open to incorporated startups from any country in its 10 verticals. Free to apply; travel is not covered."],
+  ["Entrepreneurship World Cup", "Global Entrepreneurship Network and Monsha'at", "Cash prizes, no equity", "2027-05-31", "https://entrepreneurshipworldcup.com/faq/", "Global competition for startups under 10 years old. Finals in Riyadh in November 2027."],
+];
 const GITA_URL = "https://grants.gov.ge/en/Grants?call=271";
 const GITA_NOTE = "Second-batch applications through the accelerators have closed (Startupbootcamp 27 November, Plug and Play 11 December 2026). Watch for the next batch.";
 const GRANTS = [
@@ -294,6 +360,19 @@ async function upgrade(ownerEmail) {
   await once("ideas_source", async () => {
     if (!(await q("SELECT 1 FROM sources WHERE kind='ideas'")).rows[0])
       await q("INSERT INTO sources (name, kind, url, interval_hours) VALUES ('ideas.dk.ge - Kenchadze business ideas','ideas','https://ideas.dk.ge/',12)");
+  });
+  await once("tender_sources", async () => {
+    await q(`INSERT INTO sources (name, kind, url, interval_hours, section) VALUES
+      ('World Bank tenders','worldbank','https://projects.worldbank.org/en/projects-operations/procurement',12,'tenders'),
+      ('TED - EU tenders for Georgia and neighbours','ted','https://ted.europa.eu/',12,'tenders')`);
+  });
+  await once("grants_world", async () => {
+    let sid = (await q("SELECT id FROM sources WHERE section='grants' AND kind='manual' ORDER BY id LIMIT 1")).rows[0]?.id;
+    if (!sid) sid = (await q("INSERT INTO sources (name, kind, enabled, section) VALUES ('Grant programmes (starter list)','manual',false,'grants') RETURNING id")).rows[0].id;
+    let n = 0;
+    for (const [title, funder, amount, deadline, url, summary] of WORLD_GRANTS)
+      await q(`INSERT INTO opportunities (source_id, ref, title, country, type, url, score, section, deal_type, funder, amount, deadline, summary)
+        VALUES ($1,$2,$3,'Worldwide','B',$4,0,'grants','Grant',$5,$6,$7,$8) ON CONFLICT DO NOTHING`, [sid, "W" + ++n, title, url, funder, amount, deadline, summary]);
   });
   await once("gita_link", async () => {
     await q(`UPDATE opportunities SET url=$1, summary=$2, deadline='2026-12-11', updated_at=now()
@@ -360,7 +439,7 @@ const need = (role) => (req, res, next) => (RANK[req.user.role] >= RANK[role] ? 
 api.use((req, res, next) => (req.method === "GET" || req.method === "HEAD" ? next() : need("member")(req, res, next)));
 
 const safeUrl = (u) => { if (!u) return ""; try { const x = new URL(String(u)); return /^https?:$/.test(x.protocol) ? x.toString() : null; } catch { return null; } };
-const SECTIONS = ["needs", "offers", "grants"];
+const SECTIONS = ["needs", "offers", "grants", "tenders"];
 const dateOrNull = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(d || "") && !isNaN(Date.parse(d)) ? d : null);
 
 api.get("/me", (req, res) => res.json(req.user));
@@ -386,6 +465,15 @@ api.get("/opportunities", wrap(async (req, res) => {
 function scoreParts(o) {
   const n = o.score, p = [];
   if (o.section === "grants") return [["Grants are not scored automatically", n]];
+  if (o.section === "tenders" && o.deal_type === "Tender" && !o.score_hand && o.sector) {
+    p.push(["Starting points for a public tender: formal rules, real competition", 30]);
+    if (o.country === "Georgia") p.push(["The buyer or project is in Georgia", 10]);
+    if (o.sector === "Goods") p.push(["Goods: you can source them from a supplier", 10]);
+    if (o.sector === "Works") p.push(["Construction works need equipment, licences and staff", -10]);
+    if (o.deadline && (new Date(o.deadline) - new Date(o.first_seen)) / 864e5 > 14) p.push(["More than two weeks to prepare when found", 6]);
+    const diff = n - p.reduce((s, x) => s + x[1], 0);
+    return diff ? [...p, ["Other adjustment", diff]] : p;
+  }
   if (o.type === "R" || o.type === "T") p.push(["Research or technology request: needs a lab or your own product", 7]);
   else if (/ideas\.dk\.ge/.test(o.url || "")) {
     if (/დახურულია|შეჩერებულია/.test(o.title)) p.push(["The listing is closed", 15]);
@@ -535,6 +623,7 @@ api.post("/opportunities/:id/study", wrap(async (req, res) => {
 const PLANS = {
   needs: [[0, "Read the whole listing and note what they ask for"], [1, "Check you can supply it: source, quantity, price"], [3, "Find 2 or 3 possible suppliers and ask for quotes"], [5, "Write a short company introduction"], [7, "Send your expression of interest"], [14, "Follow up if there is no answer"], [21, "Agree a sample or trial order"], [35, "Agree terms and sign the contract (ask a lawyer)"], [60, "Deliver, get paid, and ask for a repeat order"]],
   offers: [[0, "Read the offer and note what is included"], [2, "Ask for all fees, royalties and the minimum investment"], [5, "Check demand and competitors in your market"], [10, "Talk to an existing partner or franchisee"], [14, "Work out costs, income and break-even"], [21, "Have a lawyer review the contract"], [28, "Decide: sign or walk away"]],
+  tenders: [[0, "Read the tender documents and note the deadline"], [1, "Check the qualification requirements you must meet"], [2, "Decide whether to bid: can you deliver at a profit?"], [3, "Ask the buyer to clarify anything unclear"], [5, "Get supplier quotes and calculate your price"], [8, "Prepare the documents, forms and bid security"], [10, "Submit the bid before the deadline"], [30, "Track the result and keep the documents"]],
   grants: [[0, "Read the rules and find the deadline"], [1, "Check that your company is eligible"], [3, "List the documents you need"], [7, "Write the project idea and the budget"], [12, "Ask someone to review the draft"], [14, "Submit the application before the deadline"], [30, "Track the answer and note any reporting duties"]],
 };
 api.post("/opportunities/:id/plan", wrap(async (req, res) => {
