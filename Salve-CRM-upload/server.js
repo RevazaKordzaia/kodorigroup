@@ -79,6 +79,9 @@ async function migrate() {
   ALTER TABLE opportunities ADD COLUMN IF NOT EXISTS parts jsonb;
   CREATE TABLE IF NOT EXISTS invites (id serial PRIMARY KEY, token_hash text UNIQUE NOT NULL, email text NOT NULL, role text NOT NULL, expires_at timestamptz NOT NULL, created_at timestamptz DEFAULT now());
   CREATE TABLE IF NOT EXISTS meta (key text PRIMARY KEY, value text);
+  ALTER TABLE opportunities ADD COLUMN IF NOT EXISTS follow_up date;
+  ALTER TABLE opportunities ADD COLUMN IF NOT EXISTS deal_value numeric;
+  ALTER TABLE opportunities ADD COLUMN IF NOT EXISTS deal_currency text;
   `);
 }
 
@@ -287,6 +290,33 @@ async function runSource(id) {
 async function tick() {
   const due = await q("SELECT id FROM sources WHERE enabled AND kind IN ('een','generic','ideas','worldbank','ted') AND (last_run IS NULL OR last_run < now() - (interval_hours || ' hours')::interval)");
   for (const r of due.rows) await runSource(r.id);
+  await weeklyAlert().catch((e) => console.error("alert:", e.message));
+}
+
+/* ---------- Telegram alerts: off until both variables are set in Render ---------- */
+const tgReady = () => !!(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID);
+async function alertText() {
+  const fresh = (await q(`SELECT title, country, score FROM opportunities WHERE section IN ('needs','offers','tenders') AND status='new' AND score>=50
+    AND first_seen > now() - interval '7 days' AND (deadline IS NULL OR deadline >= current_date) ORDER BY score DESC, id DESC LIMIT 8`)).rows;
+  const due = (await q("SELECT count(*)::int AS n FROM opportunities WHERE follow_up <= current_date AND status NOT IN ('won','lost','ignored')")).rows[0].n;
+  return ["KODORIGROUP weekly", fresh.length ? "New good cards this week:" : "No new good cards this week.",
+    ...fresh.map((o) => `${o.score} - ${o.country || "?"}: ${o.title.slice(0, 140)}`), `People to contact today: ${due}`, process.env.RENDER_EXTERNAL_URL || ""].join("\n").trim();
+}
+async function sendTelegram(text) {
+  /* the address holds the secret token, so errors must never include it */
+  let r;
+  try {
+    r = await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/sendMessage`, { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: process.env.TELEGRAM_CHAT_ID, text, disable_web_page_preview: true }), signal: AbortSignal.timeout(20000) });
+  } catch { throw new Error("Could not reach Telegram"); }
+  if (!r.ok) throw new Error("Telegram refused the message (" + r.status + "). Check the two values in Render.");
+}
+async function weeklyAlert() {
+  if (!tgReady()) return;
+  const last = (await q("SELECT value FROM meta WHERE key='last_alert'")).rows[0];
+  if (last && Date.now() - Number(last.value) < 6.5 * 864e5) return;
+  await sendTelegram(await alertText());
+  await q("INSERT INTO meta (key, value) VALUES ('last_alert', $1) ON CONFLICT (key) DO UPDATE SET value=$1", [String(Date.now())]);
 }
 
 /* ---------- first-run setup ---------- */
@@ -457,6 +487,7 @@ api.get("/team", wrap(async (req, res) => res.json((await q(`SELECT u.id, COALES
 api.get("/opportunities", wrap(async (req, res) => {
   const r = await q(`SELECT o.id,o.ref,o.title,o.country,o.type,o.posted::text AS posted,o.url,o.score,o.status,o.company_id,o.first_seen,
     o.section,o.sector,o.deal_type,o.summary,o.funder,
+    o.follow_up::text AS follow_up,o.deal_value::float AS deal_value,o.deal_currency,
     COALESCE(o.country = 'Georgia' OR o.url LIKE 'https://ideas.dk.ge/%' OR (s.kind = 'een' AND s.url LIKE '%tc%3A3150%')
       OR concat_ws(' ', o.title, o.summary, o.details->>'Targeted Countries') ~* '\\mgeorgia(n)?\\M|საქართველო|ქართულ', false) AS georgia,o.amount,o.deadline::text AS deadline,o.owner_id,
     COALESCE(NULLIF(u.name,''), split_part(u.email,'@',1)) AS owner, s.id AS source_id, s.name AS source, c.name AS company,
@@ -466,6 +497,13 @@ api.get("/opportunities", wrap(async (req, res) => {
     FROM opportunities o LEFT JOIN sources s ON s.id=o.source_id LEFT JOIN companies c ON c.id=o.company_id LEFT JOIN users u ON u.id=o.owner_id
     ORDER BY o.score DESC, o.posted DESC NULLS LAST, o.id`);
   res.json(r.rows);
+}));
+
+api.get("/alerts", need("owner"), (req, res) => res.json({ ready: tgReady() }));
+api.post("/alerts/test", need("owner"), wrap(async (req, res) => {
+  if (!tgReady()) return res.status(400).json({ error: "Telegram is not set up yet" });
+  try { await sendTelegram(await alertText()); } catch (e) { return res.status(400).json({ error: e.message }); }
+  res.json({ ok: true });
 }));
 
 /* points behind a score. Exact when they add up; otherwise only what helps or hurts is shown, never invented numbers. */
@@ -547,7 +585,7 @@ function whyScore(o) {
 }
 api.get("/opportunities/:id", wrap(async (req, res) => {
   const id = +req.params.id;
-  const o = (await q("SELECT o.*, o.posted::text AS posted, o.deadline::text AS deadline, s.name AS source FROM opportunities o LEFT JOIN sources s ON s.id=o.source_id WHERE o.id=$1", [id])).rows[0];
+  const o = (await q("SELECT o.*, o.posted::text AS posted, o.deadline::text AS deadline, o.follow_up::text AS follow_up, o.deal_value::float AS deal_value, s.name AS source FROM opportunities o LEFT JOIN sources s ON s.id=o.source_id WHERE o.id=$1", [id])).rows[0];
   if (!o) return res.status(404).json({ error: "not found" });
   const [notes, tasks, docs] = await Promise.all([
     q(`SELECT n.id, n.body, n.created_at, n.user_id, COALESCE(NULLIF(u.name,''), split_part(u.email,'@',1), 'Earlier note') AS author
@@ -566,6 +604,9 @@ api.patch("/opportunities/:id", wrap(async (req, res) => {
   if (b.company_id !== undefined) add("company_id", b.company_id || null);
   if (b.contact_id !== undefined) add("contact_id", b.contact_id || null);
   if (b.owner_id !== undefined) add("owner_id", b.owner_id || null);
+  if (b.follow_up !== undefined) add("follow_up", dateOrNull(b.follow_up));
+  if (b.deal_value !== undefined) { const v = b.deal_value === "" || b.deal_value === null ? null : Number(b.deal_value); if (v !== null && !(v >= 0 && v < 1e12)) return res.status(400).json({ error: "Enter the amount as a number" }); add("deal_value", v); }
+  if (b.deal_currency !== undefined) add("deal_currency", ["GEL", "USD", "EUR", "RUB", "TRY"].includes(b.deal_currency) ? b.deal_currency : "GEL");
   if (b.funder !== undefined) add("funder", String(b.funder));
   if (b.amount !== undefined) add("amount", String(b.amount));
   if (b.deadline !== undefined) add("deadline", dateOrNull(b.deadline));
@@ -588,9 +629,9 @@ api.post("/opportunities", wrap(async (req, res) => {
   let src = (await q("SELECT id FROM sources WHERE kind='manual' AND name='Added by hand' LIMIT 1")).rows[0];
   if (!src) src = (await q("INSERT INTO sources (name, kind, enabled) VALUES ('Added by hand','manual',false) RETURNING id")).rows[0];
   const ref = "M" + Date.now();
-  const r = await q(`INSERT INTO opportunities (source_id, ref, title, country, type, url, score, status, section, deal_type, funder, amount, deadline)
-    VALUES ($1,$2,$3,$4,'B',$5,$6,'new',$7,$8,$9,$10,$11) RETURNING id`,
-    [src.id, ref, String(b.title), b.country || "Georgia", url, UNSCORED.includes(section) ? 0 : 30, section, section === "grants" ? "Grant" : section === "future" ? "Business idea" : dealOf(b.title), b.funder || null, b.amount || null, dateOrNull(b.deadline)]);
+  const r = await q(`INSERT INTO opportunities (source_id, ref, title, country, type, url, score, status, section, deal_type, funder, amount, deadline, summary)
+    VALUES ($1,$2,$3,$4,'B',$5,$6,'new',$7,$8,$9,$10,$11,$12) RETURNING id`,
+    [src.id, ref, String(b.title), b.country || "Georgia", url, UNSCORED.includes(section) ? 0 : 30, section, section === "grants" ? "Grant" : section === "future" ? "Business idea" : dealOf(b.title), b.funder || null, b.amount || null, dateOrNull(b.deadline), String(b.summary || "").trim().slice(0, 4000) || null]);
   res.json({ id: r.rows[0].id });
 }));
 api.delete("/opportunities/:id", need("manager"), wrap(async (req, res) => { await q("DELETE FROM opportunities WHERE id=$1", [+req.params.id]); res.json({ ok: true }); }));
