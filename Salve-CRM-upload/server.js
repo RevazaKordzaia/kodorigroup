@@ -162,7 +162,7 @@ async function runGeneric(src) {
     const ref = crypto.createHash("sha1").update(href).digest("hex").slice(0, 12);
     const r = await q(
       `INSERT INTO opportunities (source_id, ref, title, country, type, url, score, section, deal_type) VALUES ($1,$2,$3,'Georgia','B',$4,$5,$6,$7)
-       ON CONFLICT (source_id, ref) DO NOTHING RETURNING id`, [src.id, ref, text, href, src.section === "grants" ? 0 : 30, src.section, src.section === "grants" ? "Grant" : dealOf(text)]);
+       ON CONFLICT (source_id, ref) DO NOTHING RETURNING id`, [src.id, ref, text, href, UNSCORED.includes(src.section) ? 0 : 30, src.section, src.section === "grants" ? "Grant" : src.section === "future" ? "Business idea" : dealOf(text)]);
     if (r.rows[0]) added++;
   }
   if (!items.size) throw new Error("No links found on the page");
@@ -314,6 +314,10 @@ async function bootstrap() {
   await upgrade(email);
 }
 
+const FUTURE_IDEAS = [
+  ["Seed oil brand (sunflower, later corn)", "Georgia imported 40,147 t of sunflower oil worth $60.4M in January-November 2025, mostly from Russia. Start small: unrefined, cold-pressed Georgian sunflower oil. Main risks: getting enough seeds all year and competing with cheap imports. First: photograph supermarket shelves, note every brand and price, then get quotes from producers."],
+  ["Industrial bread bakery", "A factory bakery supplying shops and cafes. It is a big market with strong players: the leader, Ipkli, reported 98 million GEL revenue in 2024. The Georgian Bakers Association put flour at about 58-60 GEL a bag in January 2026. Main risks: thin profit, bread goes stale fast and needs daily delivery. First: ask shops and cafes what they buy, what they pay and what is missing."],
+];
 const WORLD_GRANTS = [
   ["EIC Accelerator (Horizon Europe)", "European Innovation Council", "Grant below EUR 2.5 million, plus optional investment", "2027-01-20", "https://eic.ec.europa.eu/eic-funding-opportunities/eic-accelerator_en", "For innovative SMEs, including from countries associated to Horizon Europe such as Georgia. Very competitive deep-tech funding. Send the short proposal first; 20 January is a full-proposal date."],
   ["EIC Pre-Accelerator (Horizon Europe)", "European Innovation Council", "EUR 500,000 to 1 million", "2027-11-18", "https://eic.ec.europa.eu/eic-frequently-asked-questions/faqs-eic-pre-accelerator_en", "For deep-tech SMEs in widening countries, which have included Georgia. The 2027 call is announced to open in May. Check the official rules when it opens."],
@@ -359,6 +363,13 @@ async function upgrade(ownerEmail) {
       ('TED - EU tenders for Georgia and neighbours','ted','https://ted.europa.eu/',12,'tenders')`);
   });
   await once("near_countries", async () => { await q("UPDATE sources SET last_run=NULL WHERE kind IN ('worldbank','ted')"); });
+  await once("future_ideas", async () => {
+    const sid = (await q("INSERT INTO sources (name, kind, enabled, section) VALUES ('Our business ideas','manual',false,'future') RETURNING id")).rows[0].id;
+    let n = 0;
+    for (const [title, summary] of FUTURE_IDEAS)
+      await q(`INSERT INTO opportunities (source_id, ref, title, country, type, url, score, section, deal_type, summary)
+        VALUES ($1,$2,$3,'Georgia','B','',0,'future','Business idea',$4) ON CONFLICT DO NOTHING`, [sid, "F" + ++n, title, summary]);
+  });
   await once("grants_world", async () => {
     let sid = (await q("SELECT id FROM sources WHERE section='grants' AND kind='manual' ORDER BY id LIMIT 1")).rows[0]?.id;
     if (!sid) sid = (await q("INSERT INTO sources (name, kind, enabled, section) VALUES ('Grant programmes (starter list)','manual',false,'grants') RETURNING id")).rows[0].id;
@@ -432,7 +443,8 @@ const need = (role) => (req, res, next) => (RANK[req.user.role] >= RANK[role] ? 
 api.use((req, res, next) => (req.method === "GET" || req.method === "HEAD" ? next() : need("member")(req, res, next)));
 
 const safeUrl = (u) => { if (!u) return ""; try { const x = new URL(String(u)); return /^https?:$/.test(x.protocol) ? x.toString() : null; } catch { return null; } };
-const SECTIONS = ["needs", "offers", "grants", "tenders", "ideas"];
+const SECTIONS = ["needs", "offers", "grants", "tenders", "ideas", "future"];
+const UNSCORED = ["grants", "future"];
 const dateOrNull = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(d || "") && !isNaN(Date.parse(d)) ? d : null);
 
 api.get("/me", (req, res) => res.json(req.user));
@@ -460,6 +472,7 @@ api.get("/opportunities", wrap(async (req, res) => {
 function scoreParts(o) {
   const n = o.score, p = [];
   if (o.section === "grants") return [["Grants are not scored automatically", n]];
+  if (o.section === "future" && !o.score_hand) return [["Your own ideas are not scored automatically", n]];
   if (o.section === "tenders" && o.deal_type === "Tender" && !o.score_hand && o.sector) {
     p.push(["Starting points for a public tender: formal rules, real competition", 30]);
     if (o.country === "Georgia") p.push(["The buyer or project is in Georgia", 10]);
@@ -529,6 +542,7 @@ function analyse(f) {
 function whyScore(o) {
   if (o.section === "grants") return ["Grants are not scored automatically. Set the score yourself when you know how well it fits."];
   if (o.score_hand) return ["This score was set by hand."];
+  if (o.section === "future") return ["Your own ideas are not scored automatically. Set the score yourself after you test the idea."];
   return ["Cards are sorted by what the other side wants: buyers, sales partners and franchises, or ideas and research.", "The score shows how easy it is for someone starting with no product of their own."];
 }
 api.get("/opportunities/:id", wrap(async (req, res) => {
@@ -576,7 +590,7 @@ api.post("/opportunities", wrap(async (req, res) => {
   const ref = "M" + Date.now();
   const r = await q(`INSERT INTO opportunities (source_id, ref, title, country, type, url, score, status, section, deal_type, funder, amount, deadline)
     VALUES ($1,$2,$3,$4,'B',$5,$6,'new',$7,$8,$9,$10,$11) RETURNING id`,
-    [src.id, ref, String(b.title), b.country || "Georgia", url, section === "grants" ? 0 : 30, section, section === "grants" ? "Grant" : dealOf(b.title), b.funder || null, b.amount || null, dateOrNull(b.deadline)]);
+    [src.id, ref, String(b.title), b.country || "Georgia", url, UNSCORED.includes(section) ? 0 : 30, section, section === "grants" ? "Grant" : section === "future" ? "Business idea" : dealOf(b.title), b.funder || null, b.amount || null, dateOrNull(b.deadline)]);
   res.json({ id: r.rows[0].id });
 }));
 api.delete("/opportunities/:id", need("manager"), wrap(async (req, res) => { await q("DELETE FROM opportunities WHERE id=$1", [+req.params.id]); res.json({ ok: true }); }));
@@ -594,6 +608,7 @@ api.post("/opportunities/:id/study", wrap(async (req, res) => {
 
 /* step by step plans: fixed templates, [days from today, step] */
 const PLANS = {
+  future: [[0, "Write who will buy this and why"], [3, "Check competitors and prices in shops"], [7, "Talk to 20 possible customers"], [12, "Get prices for equipment, materials and rent"], [18, "Work out cost, price and profit"], [25, "Make a small test batch and try to sell it"], [40, "Decide: continue, change or drop"]],
   ideas: [[0, "Write down who would pay for this and why"], [3, "Talk to 5 possible customers"], [10, "Work out the costs and a price"], [20, "Try a small test sale"], [30, "Decide: continue or drop it"]],
   sales: [[0, "Read the offer and check the product and price"], [2, "Ask for the price list, samples and your commission or margin"], [7, "Find 3 to 5 shops or companies in Georgia that may buy"], [14, "Ask for territory terms and whether you must buy stock"], [21, "Agree terms in writing (ask a lawyer)"], [35, "Make the first sale and report back"]],
   needs: [[0, "Read the whole listing and note what they ask for"], [1, "Check you can supply it: source, quantity, price"], [3, "Find 2 or 3 possible suppliers and ask for quotes"], [5, "Write a short company introduction"], [7, "Send your expression of interest"], [14, "Follow up if there is no answer"], [21, "Agree a sample or trial order"], [35, "Agree terms and sign the contract (ask a lawyer)"], [60, "Deliver, get paid, and ask for a repeat order"]],
